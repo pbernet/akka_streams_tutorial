@@ -1,19 +1,18 @@
 package alpakka.mqtt
 
-import org.apache.pekko.Done
-import org.apache.pekko.actor.{ActorRef, ActorSystem}
-import org.apache.pekko.pattern.ask
-import org.apache.pekko.stream.ThrottleMode
+import org.apache.pekko.NotUsed
+import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.event.Logging
 import org.apache.pekko.stream.connectors.mqtt.streaming.*
 import org.apache.pekko.stream.connectors.mqtt.streaming.scaladsl.{ActorMqttClientSession, Mqtt}
-import org.apache.pekko.stream.scaladsl.{Keep, Sink, Source, Tcp}
-import org.apache.pekko.util.{ByteString, Timeout}
+import org.apache.pekko.stream.scaladsl.{RestartSource, Sink, Source, Tcp}
+import org.apache.pekko.stream.{KillSwitches, RestartSettings}
+import org.apache.pekko.util.ByteString
 import org.slf4j.{Logger, LoggerFactory}
 
-import scala.collection.parallel.CollectionConverters.ImmutableIterableIsParallelizable
+import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration.DurationInt
-import scala.concurrent.{ExecutionContextExecutor, Future, Promise}
-import scala.util.{Failure, Success, Try}
+import scala.sys.process.{Process, stringSeqToProcess}
 
 /**
   * MQTT 3.1.1 streaming echo flow
@@ -22,159 +21,116 @@ import scala.util.{Failure, Success, Try}
   * Doc:
   * https://pekko.apache.org/docs/pekko-connectors/current/mqtt-streaming.html
   *
-  * Works, with (partially) resolved restart-issue on startup as well as during operation, see:
+  * Each client reconnects with backoff (via RestartSource) on startup as well as during operation, see:
   * https://discuss.lightbend.com/t/alpakka-mqtt-streaming-client-does-not-complain-when-there-is-no-tcp-connection/7113/4
   *
-  * TODO Remaining issue: clientPublisher flow restarts during operation lead to:
-  * - a new source is starting re-sending all elements (Idea: save the pointer from the last msg in atomic param)
-  * - the current source continues to run (Idea: stop with kill switch)
+  * Each connection has its own session, which is shut down when the connection is lost.
+  * On a reconnect, the publisher resumes after the last element acknowledged (PubAck) by the broker.
   *
   * Additional inspirations:
   * https://github.com/michalstutzmann/scala-util/tree/master/src/main/scala/com/github/mwegrz/scalautil/mqtt
   *
   * Prerequisites:
   * Start the docker MQTT broker from: /docker/docker-compose.yml
-  * eg by cmd line: docker-compose up -d mosquitto
+  * e.g. by cmd line: docker-compose up -d mosquitto
   */
 object MqttEcho {
+  private val topic = "myTopic"
+
+  // Carried with a Publish command and called when its PubAck is received
+  private type OnAck = () => Unit
+
   def main(args: Array[String]): Unit = {
-    new Application();
-    ()
+    new Application()
+    browserClient()
   }
 
-  private class Application {
-    val logger: Logger = LoggerFactory.getLogger(this.getClass)
-    val systemClient1 = ActorSystem("MqttEchoClient1")
-    val systemClient2 = ActorSystem("MqttEchoClient2")
+  private def browserClient() = {
+    val os = System.getProperty("os.name").toLowerCase
+    val url = "http://localhost:8092"
+    if (os == "mac os x") Process(s"open $url").!
+    else if (os.startsWith("windows")) Seq("cmd", "/c", s"start $url").!
+  }
 
-    val (host, port) = ("127.0.0.1", 1883)
+  private[mqtt] class Application(host: String = "127.0.0.1", port: Int = 1883, publishers: Int = 1, subscribers: Int = 2) {
+    private val logger: Logger = LoggerFactory.getLogger(this.getClass)
+    val systemClient1: ActorSystem = ActorSystem("MqttEchoClient1")
+    val systemClient2: ActorSystem = ActorSystem("MqttEchoClient2")
 
-    (1 to 1).par.foreach(each => clientPublisher(each, systemClient1, host, port))
-    (1 to 2).par.foreach(each => clientSubscriber(each, systemClient2, host, port))
+    // Log the restarts at debug level, except the first one
+    private val restartSettings = RestartSettings(minBackoff = 1.second, maxBackoff = 5.seconds, randomFactor = 0.2)
+      .withLogSettings(RestartSettings.LogSettings(Logging.DebugLevel).withCriticalLogLevel(Logging.InfoLevel, 1))
 
-    def clientPublisher(id: Int, system: ActorSystem, host: String, port: Int): Unit = {
-      implicit val sys: ActorSystem = system
-      implicit val ec: ExecutionContextExecutor = system.dispatcher
+    (1 to publishers).foreach(clientPublisher)
+    // Delay the subscription to get a "last known good value" e.g. 6
+    systemClient2.scheduler.scheduleOnce(5.seconds)((1 to subscribers).foreach(clientSubscriber))(using systemClient2.dispatcher)
 
-      val topic = "myTopic"
-      val clientId = s"Pub-$id"
-      val connAckPromise = Promise[Unit]()
+    private def clientPublisher(id: Int): Unit = {
+      // Survives reconnects, so that a new connection resumes after the last acknowledged element
+      val lastAcked = new AtomicInteger(0)
 
-      val pubClient = client(clientId, sys, host, port, connAckPromise)
-
-      // A received ConAck confirms that we are connected
-      connAckPromise.future.onComplete { (_: Try[Unit]) =>
-        logger.info(s"$clientId bound to: $host:$port")
-
-        Source(1 to 100)
-          .throttle(1, 1.second, 1, ThrottleMode.shaping)
-          .map(each => s"$id-$each")
-          .wireTap(each => logger.info(s"$clientId sending payload: $each"))
-          .map {
-            msg =>
-              // On the server each new retained message overwrites the previous one
-              val publish = Publish(ControlPacketFlags.RETAIN | ControlPacketFlags.QoSAtLeastOnceDelivery, topic, ByteString(msg))
-              pubClient.session ! Command(publish, None)
-          }.runWith(Sink.ignore)
-      }
-
-      pubClient.done.onComplete {
-        case Success(value) =>
-          logger.info(s"$clientId stopped with: $value. Probably lost tcp connection. Restarting...")
-          clientPublisher(id, system, host, port)
-        case Failure(exception) => logger.error(s"$clientId has no tcp connection on startup. Ex: ${exception.getMessage}. Restarting...")
-          Thread.sleep(1000)
-          clientPublisher(id, system, host, port)
-      }
+      runClient(s"Pub-$id", systemClient1, whenConnected = session =>
+        Source(lastAcked.get + 1 to 100)
+          .throttle(1, 1.second)
+          .map { each =>
+            val payload = s"$id-$each"
+            logger.info(s"Pub-$id sending payload: $payload")
+            // On the server each new retained message overwrites the previous one
+            val publish = Publish(ControlPacketFlags.RETAIN | PublishQoSFlags.QoSAtLeastOnceDelivery, topic, ByteString(payload))
+            session ! Command[OnAck](publish, () => lastAcked.set(each))
+          }
+      )
     }
 
-    def clientSubscriber(id: Int, system: ActorSystem, host: String, port: Int): Unit = {
-      implicit val sys: ActorSystem = system
-      implicit val ec: ExecutionContextExecutor = system.dispatcher
-      implicit val timeout: Timeout = Timeout(30.seconds)
-
-      val topic = "myTopic"
-      val clientId = s"Sub-$id"
-      val connAckPromise = Promise[Unit]()
-      val subClient = client(clientId, sys, host, port, connAckPromise)
-
-      // A received ConAck confirms that we are connected
-      connAckPromise.future.onComplete { (_: Try[Unit]) =>
-        logger.info(s"$clientId bound to: $host:$port")
-
-        // Delay the subscription to get a "last known good value" eg 6
-        Thread.sleep(5000)
-        val topicFilters: Seq[(String, ControlPacketFlags)] = List((topic, ControlPacketFlags.QoSAtMostOnceDelivery))
-        logger.info(s"$clientId send Subscribe for topic: $topic")
-        subClient.commands.ask(Command(Subscribe(topicFilters)))
-      }
-
-      subClient.done.onComplete {
-        case Success(value) =>
-          logger.info(s"$clientId stopped with: $value. Probably lost tcp connection. Restarting...")
-          Thread.sleep(2000)
-          clientSubscriber(id, system, host, port)
-        case Failure(exception) => logger.error(s"$clientId has no tcp connection on startup. Ex: ${exception.getMessage}. Restarting...")
-          Thread.sleep(2000)
-          clientSubscriber(id, system, host, port)
-      }
+    private def clientSubscriber(id: Int): Unit = {
+      val subscribe = Command[OnAck](Subscribe(List(topic -> SubscribeQoSFlags.QoSAtMostOnceDelivery)))
+      runClient(s"Sub-$id", systemClient2, commands = Source.single(subscribe))
     }
 
-
-    // Common client for Publisher/Subscriber
-    private def client(clientId: String, system: ActorSystem, host: String, port: Int, connAckPromise: Promise[Unit]): MqttClient = {
+    // Common client for Publisher/Subscriber, which reconnects with backoff when the connection is lost.
+    // Per connection: a new session, which sends Connect followed by the commands, and runs whenConnected after the ConnAck
+    private def runClient(clientId: String,
+                          system: ActorSystem,
+                          commands: Source[Command[OnAck], NotUsed] = Source.empty,
+                          whenConnected: ActorMqttClientSession => Source[Any, NotUsed] = _ => Source.empty): Unit = {
       implicit val sys: ActorSystem = system
-      implicit val ec: ExecutionContextExecutor = system.dispatcher
-      implicit val timeout: Timeout = Timeout(30.seconds)
+      import system.dispatcher
 
-      logger.info(s"$clientId starting...")
+      RestartSource.withBackoff(restartSettings) { () =>
+        logger.info(s"$clientId connecting to: $host:$port")
+        val session = ActorMqttClientSession(MqttSessionSettings())
+        val killSwitch = KillSwitches.shared(clientId)
+        val mqttFlow = Mqtt.clientSessionFlow[OnAck](session, ByteString(clientId)).join(Tcp().outgoingConnection(host, port))
 
-      val settings = MqttSessionSettings()
-      val clientSession = ActorMqttClientSession(settings)
-
-      val connection = Tcp().outgoingConnection(host, port)
-
-      val mqttFlow =
-        Mqtt
-          .clientSessionFlow(clientSession, ByteString(clientId))
-          .join(connection)
-
-      val (commands, done) = {
-        Source
-          .actorRefWithBackpressure[Command[Nothing]](
-            ackMessage = "ack",
-            completionMatcher = PartialFunction.empty,
-            failureMatcher = PartialFunction.empty)
+        Source.single(Command[OnAck](Connect(clientId, ConnectFlags.CleanSession)))
+          .concat(commands)
+          // Keep the connection open
+          .concat(Source.never)
           .via(mqttFlow)
-          // Filter the Ack events
-          .filter {
+          .map {
             case Right(Event(_: ConnAck, _)) =>
               logger.info(s"$clientId received ConnAck")
-              connAckPromise.complete(Success(()))
-              false
+              whenConnected(session).via(killSwitch.flow).runWith(Sink.ignore)
+              ()
             case Right(Event(_: SubAck, _)) =>
               logger.info(s"$clientId received SubAck")
-              false
-            case Right(Event(pa: PubAck, _)) =>
+            case Right(Event(pa: PubAck, onAck)) =>
               logger.info(s"$clientId received PubAck for: ${pa.packetId}")
-              false
-            case _ => true
+              onAck.foreach(_())
+            case Right(Event(p: Publish, _)) =>
+              logger.info(s"$clientId received payload: ${p.payload.utf8String}")
+            case other =>
+              logger.debug(s"$clientId received: $other")
           }
-
-          // Only the Publish events are interesting for the subscriber
-          .collect { case Right(Event(p: Publish, _)) => p }
-          .wireTap(event => logger.info(s"$clientId received payload: ${event.payload.utf8String}"))
-          .toMat(Sink.ignore)(Keep.both)
-          .run()
-      }
-
-      logger.info(s"$clientId. About to send connect cmd...")
-      val connectCommand = Command(Connect(clientId, ConnectFlags.CleanSession))
-      commands.ask(connectCommand)
-
-      MqttClient(session = clientSession, commands = commands, done = done)
+          .watchTermination { (_, done) =>
+            done.onComplete { result =>
+              killSwitch.shutdown()
+              session.shutdown()
+              logger.info(s"$clientId lost connection with: $result. Reconnecting...")
+            }
+          }
+      }.runWith(Sink.ignore)
+      ()
     }
   }
 }
-
-case class MqttClient(session: ActorMqttClientSession, commands: ActorRef, done: Future[Done])

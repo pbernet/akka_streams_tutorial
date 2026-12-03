@@ -29,25 +29,34 @@ services:
       - "2222:22"
     command: echouser:password:::echo
 
-  # toke/mosquitto extends eclipse-mosquitto with
-  # additional Websockets, configured on port 9001
-  # https://hub.docker.com/r/toke/mosquitto
+  # https://hub.docker.com/_/eclipse-mosquitto
+  # Listeners: MQTT on port 1883, Websockets (for mqttx-web) on port 9001
   mosquitto:
     depends_on:
-      - mqtt-admin
-    image: toke/mosquitto
+      - mqttx-web
+    image: eclipse-mosquitto:2
     ports:
       - "1883:1883"
       - "9001:9001"
+    volumes:
+      - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
 
-  # https://hub.docker.com/r/dersimn/mqtt-admin
-  mqtt-admin:
-    image: dersimn/mqtt-admin
+  # https://hub.docker.com/r/emqx/mqttx-web
+  # MQTT Web UI on: http://localhost:8092
+  # The connection "Local Mosquitto" (ws://localhost:9001, subscribed to myTopic) is
+  # preconfigured by config/mqttx/seed-connection.js, which is injected into index.html
+  mqttx-web:
+    image: emqx/mqttx-web:v1.13.3
     ports:
-      - 8090:80
-    environment:
-      # Connect to MQTT broker via Websockets
-      - MQTT_HOST=localhost:9001
+      - 8092:80
+    volumes:
+      - ./config/mqttx/seed-connection.js:/app/seed-connection.js:ro
+    command:
+      - sh
+      - -c
+      - |
+        grep -q seed-connection.js index.html || sed -i 's|<head>|<head><script src="/seed-connection.js"></script>|' index.html
+        exec http-server -p 80 -c-1
 
   broker:
     image: confluentinc/cp-kafka:8.2.2
