@@ -137,7 +137,8 @@ object ReverseProxyMonitor {
 
   def browserClient(): Unit = {
     val os = System.getProperty("os.name").toLowerCase
-    if (os == "mac os x") Process(s"open http://127.0.0.1:9000").!
+    if (sys.props.get("monitor.openBrowser").contains("false")) ()
+    else if (os == "mac os x") Process(s"open http://127.0.0.1:9000").!
     else if (os.startsWith("windows")) Seq("cmd", "/c", s"start http://127.0.0.1:9000").!
   }
 
