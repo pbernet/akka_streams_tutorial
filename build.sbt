@@ -13,14 +13,14 @@ val kafkaVersion = "4.4.0"
 val artemisVersion = "2.57.0"
 val testContainersVersion = "1.21.4"
 val keycloakVersion = "26.3.2"
-val keycloakClientVersion = "26.0.6"
+val keycloakClientVersion = "26.0.13"
 val sttpVersion = "3.11.0"
 val influxdbVersion = "7.1.0"
 val awsClientVersion = "2.47.4"
-val gatlingVersion = "3.14.9"
+val gatlingVersion = "3.17.0"
 val circeVersion = "0.14.17"
 
-val langchain4jVersion = "1.23.0"
+val langchain4jVersion = "1.25.0"
 val langchain4jEmbeddingsVersion = "1.23.0-beta33"
 val mcpSdkVersion = "2.0.0"
 val doclingJavaVersion = "0.5.1"
@@ -49,12 +49,12 @@ libraryDependencies ++= Seq(
 
   "org.apache.pekko" %% "pekko-connectors-jakartams" % pekkoConnectorVersion,
   "jakarta.jms" % "jakarta.jms-api" % "3.1.0",
-  "jakarta.xml.bind" % "jakarta.xml.bind-api" % "4.0.2",
+  "jakarta.xml.bind" % "jakarta.xml.bind-api" % "4.0.6",
   "jakarta.annotation" % "jakarta.annotation-api" % "3.0.0",
   "org.apache.activemq" % "artemis-jakarta-server" % artemisVersion,
   "org.apache.activemq" % "artemis-jakarta-client" % artemisVersion,
 
-  "org.bouncycastle" % "bcprov-jdk18on" % "1.86",
+  "org.bouncycastle" % "bcprov-jdk18on" % "1.87",
 
   "org.apache.pekko" %% "pekko-connectors-kafka" % pekkoConnectorKafkaVersion,
   // Kafka does not publish its Scala module for Scala 3.
@@ -66,7 +66,7 @@ libraryDependencies ++= Seq(
   "org.apache.pekko" %% "pekko-connectors-sse" % pekkoConnectorVersion,
   "org.apache.pekko" %% "pekko-connectors-file" % pekkoConnectorVersion,
   // Pin latest sshj lib to get more robust behaviour on "large" data sets in SftpEcho
-  "com.hierynomus" % "sshj" % "0.41.2",
+  "com.hierynomus" % "sshj" % "0.50.0",
   "org.apache.pekko" %% "pekko-connectors-xml" % pekkoConnectorVersion,
   "org.apache.pekko" %% "pekko-connectors-ftp" % pekkoConnectorVersion,
   "org.apache.pekko" %% "pekko-connectors-elasticsearch" % pekkoConnectorVersion,
@@ -98,20 +98,21 @@ libraryDependencies ++= Seq(
   "ca.uhn.hapi" % "hapi-structures-v25" % "2.3",
   "ca.uhn.hapi" % "hapi-structures-v281" % "2.3",
 
-  "org.apache.tika" % "tika-core" % "3.3.3",
-  "org.apache.tika" % "tika-parsers-standard-package" % "3.3.3",
+  "org.apache.tika" % "tika-core" % "3.4.0",
+  "org.apache.tika" % "tika-parsers-standard-package" % "3.4.0",
   "org.apache.pdfbox" % "pdfbox" % "3.0.7",
-  "org.apache.opennlp" % "opennlp-tools" % "2.5.12",
-  "org.apache.httpcomponents.client5" % "httpclient5" % "5.6.5",
-  "org.apache.httpcomponents.core5" % "httpcore5" % "5.4.4",
+  "org.apache.opennlp" % "opennlp-tools" % "2.5.14",
+  "org.apache.httpcomponents.client5" % "httpclient5" % "5.6.6",
+  "org.apache.httpcomponents.core5" % "httpcore5" % "5.5.1",
+  "org.apache.httpcomponents.core5" % "httpcore5-h2" % "5.5.1",
   "commons-io" % "commons-io" % "2.20.0",
-  "org.apache.commons" % "commons-lang3" % "3.21.0",
+  "org.apache.commons" % "commons-lang3" % "3.22.0",
   "com.sksamuel.avro4s" %% "avro4s-core" % "5.0.15",
 
-  "org.apache.camel" % "camel-core" % "4.23.0",
-  "org.apache.camel" % "camel-seda" % "4.23.0",
-  "org.apache.camel" % "camel-reactive-streams" % "4.23.0",
-  "io.projectreactor" % "reactor-core" % "3.8.8",
+  "org.apache.camel" % "camel-core" % "4.24.0",
+  "org.apache.camel" % "camel-seda" % "4.24.0",
+  "org.apache.camel" % "camel-reactive-streams" % "4.24.0",
+  "io.projectreactor" % "reactor-core" % "3.8.10",
   "io.reactivex.rxjava3" % "rxjava" % "3.1.12",
 
   "com.github.blemale" %% "scaffeine" % "5.3.0",
@@ -138,15 +139,15 @@ libraryDependencies ++= Seq(
   "org.keycloak" % "keycloak-core" % keycloakVersion,
   "org.keycloak" % "keycloak-admin-client" % keycloakClientVersion,
 
-  "org.postgresql" % "postgresql" % "42.7.14",
-  ("io.zonky.test.postgres" % "embedded-postgres-binaries-bom" % "17.11.0" % Test).pomOnly(),
+  "org.postgresql" % "postgresql" % "42.7.15",
+  ("io.zonky.test.postgres" % "embedded-postgres-binaries-bom" % "17.12.0" % Test).pomOnly(),
   "io.zonky.test" % "embedded-postgres" % "2.1.0" % Test,
 
   "org.scalatest" %% "scalatest" % "3.2.18" % Test,
   "org.apache.pekko" %% "pekko-testkit" % pekkoVersion % Test,
   "org.apache.pekko" %% "pekko-http-testkit" % pekkoHTTPVersion % Test,
   "org.assertj" % "assertj-core" % "3.25.3" % Test,
-  "com.microsoft.playwright" % "playwright" % "1.65.2" % Test,
+  "com.microsoft.playwright" % "playwright" % "1.66.0" % Test,
 
   "dev.langchain4j" % "langchain4j" % langchain4jVersion,
   "dev.langchain4j" % "langchain4j-open-ai" % langchain4jVersion,
@@ -176,7 +177,7 @@ excludeDependencies += ExclusionRule("com.typesafe.scala-logging", "scala-loggin
 // Pin because sbt 2 resolves the javax-era 1.3.3 via artemis-pom
 dependencyOverrides += "jakarta.transaction" % "jakarta.transaction-api" % "2.0.1"
 // Pin because sbt 2 otherwise resolves org.json 20231013 instead of 20250107
-dependencyOverrides += "org.json" % "json" % "20250107"
+dependencyOverrides += "org.json" % "json" % "20261213"
 
 resolvers += "repository.jboss.org-public" at "https://repository.jboss.org/nexus/content/groups/public"
 
