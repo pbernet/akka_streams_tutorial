@@ -1,7 +1,8 @@
 package akkahttp.oidc
 
 import dasniko.testcontainers.keycloak.KeycloakContainer
-import io.circe.parser.decode
+import io.circe.Encoder
+import io.circe.generic.semiauto.deriveEncoder
 import io.circe.syntax.*
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.http.scaladsl.Http
@@ -12,18 +13,17 @@ import org.apache.pekko.http.scaladsl.server.{AuthenticationFailedRejection, Dir
 import org.apache.pekko.http.scaladsl.unmarshalling.Unmarshal
 import org.keycloak.TokenVerifier
 import org.keycloak.admin.client.{CreatedResponseUtil, Keycloak}
-import org.keycloak.jose.jws.AlgorithmType
+import org.keycloak.jose.jwk.{JSONWebKeySet, JWKParser}
 import org.keycloak.representations.AccessToken
 import org.keycloak.representations.idm.{ClientRepresentation, CredentialRepresentation, UserRepresentation}
+import org.keycloak.util.JsonSerialization
 import org.slf4j.{Logger, LoggerFactory}
 
-import java.math.BigInteger
 import java.nio.file.{Files, Paths}
-import java.security.spec.RSAPublicKeySpec
-import java.security.{KeyFactory, PublicKey}
+import java.security.PublicKey
 import java.time.Duration
 import java.util
-import java.util.{Base64, Collections}
+import java.util.Collections
 import scala.concurrent.{ExecutionContextExecutor, Future}
 import scala.jdk.CollectionConverters.CollectionHasAsScala
 import scala.sys.process.{Process, stringSeqToProcess}
@@ -48,7 +48,7 @@ import scala.util.{Failure, Success}
   * https://www.keycloak.org/docs/latest/securing_apps/#_javascript_adapter
   * https://pekko.apache.org/docs/pekko-http/1.0/routing-dsl/directives/security-directives/index.html
   */
-object OIDCKeycloak extends CORSHandler with JsonSupport {
+object OIDCKeycloak extends CORSHandler {
   def main(args: Array[String]): Unit = {
     val runningKeycloak = keycloak
     val _ = adminClient
@@ -58,6 +58,13 @@ object OIDCKeycloak extends CORSHandler with JsonSupport {
     Thread.sleep(100000)
   }
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
+
+  private case class UserKeycloak(firstName: Option[String], lastName: Option[String], email: Option[String])
+
+  private case class UsersKeycloak(users: Seq[UserKeycloak])
+
+  private implicit val userEncoder: Encoder[UserKeycloak] = deriveEncoder[UserKeycloak]
+  private implicit val usersEncoder: Encoder[UsersKeycloak] = deriveEncoder[UsersKeycloak]
 
   private val CLIENT_ID = "my-test-client"
   private val REALM_NAME = "test"
@@ -153,25 +160,10 @@ object OIDCKeycloak extends CORSHandler with JsonSupport {
     logger.info(s"Client ID: $CLIENT_ID")
 
 
-    def generateKey(keyData: KeyData): PublicKey = {
-      val keyFactory = KeyFactory.getInstance(AlgorithmType.RSA.toString)
-      val urlDecoder = Base64.getUrlDecoder
-      val modulus = new BigInteger(1, urlDecoder.decode(keyData.n))
-      val publicExponent = new BigInteger(1, urlDecoder.decode(keyData.e))
-      keyFactory.generatePublic(new RSAPublicKeySpec(modulus, publicExponent))
-    }
-
     val publicKeys: Future[Map[String, PublicKey]] =
-      Http().singleRequest(HttpRequest(uri = jwksUrl)).flatMap(response => {
-        val json = Unmarshal(response).to[String]
-        val keys = json.map { jsonString =>
-          decode[Keys](jsonString) match {
-            case Right(keys) => keys
-            case Left(error) => throw new RuntimeException(error.getMessage)
-          }
-        }
-        keys.map(_.keys.map(k => (k.kid, generateKey(k))).toMap)
-      })
+      Http().singleRequest(HttpRequest(uri = jwksUrl))
+        .flatMap(response => Unmarshal(response).to[String])
+        .map(publicKeysFrom)
 
     // Alternative impl to:
     // https://pekko.apache.org/docs/pekko-http/current/routing-dsl/directives/security-directives/authenticateOAuth2.html
@@ -210,12 +202,14 @@ object OIDCKeycloak extends CORSHandler with JsonSupport {
     val userRoutes: Route =
       logRequest("log request") {
         path("users") {
-          get {
-            authenticate { token =>
-              // To have "real data": Read 'UserRepresentation' from Keycloak via the admin client and then strip down
-              val usersOrig = adminClient.realm(REALM_NAME).users().list().asScala
-              val usersBasic = UsersKeycloak(usersOrig.collect(each => UserKeycloak(Option(each.getFirstName), Option(each.getLastName), Option(each.getEmail))).toSeq)
-              complete(HttpResponse(StatusCodes.OK, entity = usersBasic.asJson.noSpaces))
+          corsHandler {
+            get {
+              authenticate { token =>
+                // To have "real data": Read 'UserRepresentation' from Keycloak via the admin client and then strip down
+                val usersOrig = adminClient.realm(REALM_NAME).users().list().asScala
+                val usersBasic = UsersKeycloak(usersOrig.collect(each => UserKeycloak(Option(each.getFirstName), Option(each.getLastName), Option(each.getEmail))).toSeq)
+                complete(HttpResponse(StatusCodes.OK, entity = usersBasic.asJson.noSpaces))
+              }
             }
           }
         }
@@ -239,7 +233,7 @@ object OIDCKeycloak extends CORSHandler with JsonSupport {
         }
       }
 
-    val routes: Route = corsHandler(userRoutes) ~ getFromDocRoot ~ getResource
+    val routes: Route = userRoutes ~ getFromDocRoot ~ getResource
     val bindingFuture = Http().newServerAt("127.0.0.1", 6002).bind(routes)
 
     bindingFuture.onComplete {
@@ -251,6 +245,12 @@ object OIDCKeycloak extends CORSHandler with JsonSupport {
     }
   }
 
+
+  // Map each key id (kid) of a JSON Web Key Set to its public key
+  def publicKeysFrom(jwksJson: String): Map[String, PublicKey] =
+    JsonSerialization.readValue(jwksJson, classOf[JSONWebKeySet]).getKeys
+      .map(jwk => jwk.getKeyId -> JWKParser.create(jwk).toPublicKey)
+      .toMap
 
   // Login with admin/admin
   def adminConsole(keycloakURL: String) = {
