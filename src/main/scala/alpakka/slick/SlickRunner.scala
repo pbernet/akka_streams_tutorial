@@ -1,6 +1,7 @@
 package alpakka.slick
 
-import com.typesafe.config.{Config, ConfigFactory, ConfigValueFactory}
+import com.typesafe.config.{ConfigFactory, ConfigValueFactory}
+import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.connectors.slick.scaladsl.*
 import org.apache.pekko.stream.scaladsl.*
@@ -13,118 +14,86 @@ import scala.concurrent.{Await, Future}
 
 /**
   * DB access via Slick, for simplicity using the 'public' schema
-  * Run with integration test: [[alpakka.slick.SlickIT]]
+  * Run with integration tests: [[alpakka.slick.SlickIT]] and [[alpakka.slick.SlickEmbeddedIT]]
   *
   * Doc:
-  * https://doc.akka.io/docs/alpakka/current/slick.html
+  * https://pekko.apache.org/docs/pekko-connectors/current/slick.html
   * https://scala-slick.org/docs
   * https://blog.rockthejvm.com/slick
   */
 //noinspection SqlNoDataSourceInspection
-class SlickRunner(urlWithMappedPort: String) {
-  val logger: Logger = LoggerFactory.getLogger(this.getClass)
+class SlickRunner(url: String) {
+  private val logger: Logger = LoggerFactory.getLogger(this.getClass)
   implicit val system: ActorSystem = ActorSystem()
 
   import system.dispatcher
 
   val counter = new AtomicInteger()
 
-  // Tweak config url param with mapped port from container
-  val tweakedConf: Config = ConfigFactory.empty()
-    .withValue("slick-postgres.db.url", ConfigValueFactory.fromAnyRef(urlWithMappedPort))
-    .withFallback(ConfigFactory.load())
-
-  implicit val session: SlickSession = SlickSession.forConfig("slick-postgres", tweakedConf)
+  implicit val session: SlickSession = SlickSession.forConfig("slick-postgres",
+    ConfigFactory.load().withValue("slick-postgres.db.url", ConfigValueFactory.fromAnyRef(url)))
 
   import session.profile.api.*
 
   case class User(id: Int, name: String)
 
-  class Users(tag: Tag) extends Table[(Int, String)](tag, Some("public"), "users") {
+  class Users(tag: Tag) extends Table[User](tag, Some("public"), "users") {
     def id = column[Int]("id")
 
-    def name = column[String]("name")
+    def name = column[String]("name", O.Length(50))
 
-    def * = (id, name)
+    def * = (id, name).mapTo[User]
   }
 
-  given getUserResult: GetResult[User] = GetResult(using r => User(r.nextInt(), r.nextString()))
+  private val users = TableQuery[Users]
 
-  def insertUser(user: User): DBIO[Int] =
-    sqlu"INSERT INTO public.users VALUES(${user.id}, ${user.name})"
+  private def runSync[T](action: DBIO[T]): T = Await.result(session.db.run(action), 60.seconds)
 
-  def readUsersAsync(): Future[Set[User]] = {
+  def createTableOnSession(): Unit = runSync(users.schema.create)
+
+  def dropTableOnSession(): Unit = runSync(users.schema.drop)
+
+  def populateSync(noOfUsers: Int): Unit = {
+    logger.info(s"About to populate DB with: $noOfUsers users...")
+    runSync(users ++= (1 to noOfUsers).map(i => User(i, s"Name$i")))
+    logger.info("Done populating DB")
+  }
+
+  // Plain SQL example: map each row by hand via GetResult
+  def readUsersSync(): Seq[User] = {
+    given GetResult[User] = GetResult(using r => User(r.nextInt(), r.nextString()))
     val selectAllUsers = sql"SELECT id, name FROM public.users".as[User]
-    Slick.source(selectAllUsers).runWith(Sink.seq).map(_.toSet)
-  }
-
-  def readUsersSync(): Set[User] = {
-    logger.info("About to read...")
-    val result = Await.result(readUsersAsync(), 10.seconds)
+    val result = Await.result(Slick.source(selectAllUsers).runWith(Sink.seq), 10.seconds)
     logger.info(s"Successfully read: ${result.size} users")
     result
   }
 
-  def processUsersPaged(): Future[Seq[Int]] = {
-    val typedSelectAllUsers = TableQuery[Users]
-      .result
-      .withStatementParameters(
-        rsType = ResultSetType.ForwardOnly,
-        rsConcurrency = ResultSetConcurrency.ReadOnly,
-        fetchSize = 10
-      )
+  // Stream with a DB cursor: Postgres only honours fetchSize inside a transaction
+  def processUsersPaged(): Future[Done] = {
+    val pagedQuery = users.result
+      .withStatementParameters(rsType = ResultSetType.ForwardOnly, rsConcurrency = ResultSetConcurrency.ReadOnly, fetchSize = 10)
       .transactionally
 
-    val result = Slick.source(typedSelectAllUsers)
+    val result = Slick.source(pagedQuery)
       .grouped(1000)
-      .wireTap((group: Seq[(Int, String)]) => {
+      .runForeach { group =>
         // Simulate some processing on each group
-        val sum = group.map(_._1).sum
-        logger.info(s"Group PK sum: $sum")
-      })
+        logger.info(s"Group PK sum: ${group.map(_.id).sum}")
+        counter.addAndGet(group.size)
+      }
 
-      .map(each => counter.getAndAdd(each.size))
-      .runWith(Sink.seq)
-
-    result.onComplete(res => logger.info(s"Done reading paged, yielding: ${counter.get()} elements"))
+    result.onComplete(_ => logger.info(s"Done reading paged, yielding: ${counter.get()} elements"))
     result
   }
 
-  // Discussion:
-  // https://stackoverflow.com/questions/69674054/how-do-you-transform-a-fixedsqlaction-into-a-streamingdbio-in-slick/69682195#69682195
-  def getTotal: Int = {
-    val query = TableQuery[Users].length.result
-    Await.result(session.db.run(query), 60.seconds)
-  }
-
-  def createTableOnSession(): Int = {
-    val createTable = sqlu"""CREATE TABLE public.users(id INTEGER, name VARCHAR(50))"""
-    Await.result(session.db.run(createTable), 2.seconds)
-  }
-
-  def dropTableOnSession(): Int = {
-    val dropTable = sqlu"""DROP TABLE public.users"""
-    Await.result(session.db.run(dropTable), 2.seconds)
-  }
-
-  def populateSync(noOfUsers: Int = 100): Unit = {
-    logger.info(s"About to populate DB with: $noOfUsers users...")
-    val users = (1 to noOfUsers).map(i => User(i, s"Name$i")).toSet
-    val actions = users.map(insertUser)
-
-    // Insert via standard Slick API, this may take some time
-    Await.result(session.db.run(DBIO.seq(actions.toList *)), 60.seconds)
-    logger.info("Done populating DB")
-  }
+  def getTotal: Int = runSync(users.length.result)
 
   def terminate(): Unit = {
     system.terminate()
-    logger.info("About to close session...")
     session.close()
   }
 }
 
 object SlickRunner {
-  def main(args: Array[String]): Unit = {}
-  def apply(urlWithMappedPort: String) = new SlickRunner(urlWithMappedPort)
+  def apply(url: String) = new SlickRunner(url)
 }

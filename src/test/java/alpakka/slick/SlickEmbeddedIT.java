@@ -29,9 +29,8 @@ class SlickEmbeddedIT {
 
     @BeforeEach
     void setUp() throws SQLException {
-        POSTGRES.executeStatement("CREATE DATABASE " + DB_NAME);
         POSTGRES.executeStatement("CREATE USER " + USER_NAME + " with encrypted PASSWORD '" + PASSWORD + "'");
-        POSTGRES.executeStatement("grant all privileges on database " + DB_NAME + " to " + USER_NAME);
+        POSTGRES.executeStatement("CREATE DATABASE " + DB_NAME + " OWNER " + USER_NAME);
 
         SLICK_RUNNER = SlickRunner.apply(POSTGRES.getJdbcUrl());
         SLICK_RUNNER.createTableOnSession();
