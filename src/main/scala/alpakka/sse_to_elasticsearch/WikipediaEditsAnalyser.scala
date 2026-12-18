@@ -156,13 +156,12 @@ object WikipediaEditsAnalyser {
 
     private val dockerImageNameOS = DockerImageName
       .parse("opensearchproject/opensearch")
-      .withTag("2.19.3")
+      .withTag("2.19.9")
     private val searchContainer = new OpensearchContainer(dockerImageNameOS)
     searchContainer.start()
 
     val address = searchContainer.getHttpHostAddress
     val connectionSettings = OpensearchConnectionSettings(s"$address")
-      .withCredentials("user", "password")
 
     // For simplicity: This index will be created in Opensearch on the fly by the first entry
     private val indexName = "wikipediaedits"
@@ -573,7 +572,8 @@ object WikipediaEditsAnalyser {
       .via(englishWikipediaFilterFlow)
       .via(titleFilterFlow)
       .via(nerProcessingFlow)
-      .alsoTo(embeddingStoreSink)
+      // The embedding store is secondary: if its sink fails, detach it and keep indexing
+      .alsoTo(embeddingStoreSink, propagateCancellation = false)
       // One document per article: a new edit of the same article replaces the previous document
       .map(ctx => createIndexMessage(ctx.change.title, ctx))
       .wireTap(each => logger.debug(s"Add to index: $each"))

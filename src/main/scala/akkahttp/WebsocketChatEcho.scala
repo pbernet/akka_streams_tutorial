@@ -36,21 +36,15 @@ object WebsocketChatEcho extends ClientCommon {
 
     /*
    clients -> Merge Hub -> Broadcast Hub -> clients
-   Visually
-                                                                                                          Akka Streams Flow
-                ________________________________________________________________________________________________________________________________________________________________________________________
-   c1 ----->\  |                                                                                                                                                                                        |  /->----------- c1
-             \ |                                                                                                                                                                                        | /
-   c2 -------->| Sink ========================(feeds data to)===========> MergeHub Source ->-->-->--> BroadcastHub Sink ======(feeds data to)===========> Source                                        |->->------------ c2
-              /| that comes from materializing the                                        connected to                                                    that comes from materializing the             | \
-             / | MergeHub Source                                                                                                                          BroadcastHub Sink                             |  \
-   c3 ----->/  |________________________________________________________________________________________________________________________________________________________________________________________|   \->---------- c3
 
-
-   Runnable Flow (MergeHubSource -> BroadcastHubSink)
-
-   Materializing a MergeHub Source yields a Sink that collects all the emitted elements and emits them in the MergeHub Source (the emitted elements that are collected in the Sink are coming from all WebSocket clients)
-   Materializing a BroadcastHub Sink yields a Source that broadcasts all elements being collected by the MergeHub Sink (the elements that are emitted/broadcasted in the Source are going to all WebSocket clients)
+                                     Pekko Streams Flow
+               ______________________________________________________________
+   c1 ---->\  |                                                              |  /----> c1
+            \ |                                                              | /
+   c2 ------->| Sink =(feeds)=> MergeHub -> BroadcastHub =(feeds)=> Source   |-------> c2
+            / | from            Source      Sink              from           | \
+           /  | MergeHub                                      BroadcastHub   |  \
+   c3 ---->/  |______________________________________________________________|   \---> c3
     */
 
     // To demonstrate the nature of the composition

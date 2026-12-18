@@ -65,6 +65,10 @@ trait ClientCommon {
   * `http.server.websocket.periodic-keep-alive-max-idle`
   * see file `application.conf` for details
   *
+  * Browser connections are compressed with permessage-deflate (pekko-http 2.0 default):
+  * the 101 response then contains `Sec-WebSocket-Extensions: permessage-deflate`
+  * see `http.server.websocket.compression` in `application.conf`
+  *
   * Like akka-http, pekko-http has no built-in API for websocket close
   * see: https://github.com/akka/akka-http/issues/2458
   *
