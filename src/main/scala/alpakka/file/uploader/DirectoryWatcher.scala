@@ -15,7 +15,7 @@ import scala.jdk.StreamConverters.*
 
 /**
   * Detect (new/changed) files in `rootDir/upload` and send file paths to the upload sink
-  * From the upload sink do a HTTP file upload via [[Uploader]]
+  * From the upload sink do an HTTP file upload via [[Uploader]]
   * Finally move the file to `rootDir/processed`
   *
   * Run with test class: [[DirectoryWatcherSpec]]
