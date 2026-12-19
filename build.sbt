@@ -102,7 +102,7 @@ libraryDependencies ++= Seq(
   "org.apache.tika" % "tika-parsers-standard-package" % "3.4.0",
   "org.apache.pdfbox" % "pdfbox" % "3.0.7",
   "org.apache.opennlp" % "opennlp-tools" % "2.5.14",
-  "org.apache.httpcomponents.client5" % "httpclient5" % "5.6.6",
+  "org.apache.httpcomponents.client5" % "httpclient5" % "5.7",
   "org.apache.httpcomponents.core5" % "httpcore5" % "5.5.1",
   "org.apache.httpcomponents.core5" % "httpcore5-h2" % "5.5.1",
   "commons-io" % "commons-io" % "2.20.0",
