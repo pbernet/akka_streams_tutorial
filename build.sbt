@@ -33,6 +33,9 @@ libraryDependencies ++= Seq(
   "org.apache.pekko" %% "pekko-actor" % pekkoVersion,
   "org.apache.pekko" %% "pekko-actor-typed" % pekkoVersion,
   "org.apache.pekko" %% "pekko-slf4j" % pekkoVersion,
+  // Allows a gRPC client to switch between discovering services via DNS
+  // Doc: https://pekko.apache.org/docs/pekko-grpc/current/client/configuration.html
+  "org.apache.pekko" %% "pekko-discovery" % pekkoVersion,
 
   "org.apache.pekko" %% "pekko-http" % pekkoHTTPVersion,
   // JSON (un)marshalling support for pekko-http
@@ -189,6 +192,10 @@ run / fork := true
 Test / parallelExecution := false
 
 enablePlugins(GatlingPlugin)
+
+// Generates the gRPC stubs from src/main/protobuf
+// https://pekko.apache.org/docs/pekko-grpc/current/buildtools/sbt.html
+enablePlugins(PekkoGrpcPlugin)
 
 libraryDependencySchemes ++= Seq(
   "org.apache.pekko" %% "pekko-actor" % "always",

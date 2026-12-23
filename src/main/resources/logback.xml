@@ -32,6 +32,9 @@
     <logger name="akka" level="DEBUG"/>
     <!-- Turn down Docker noise -->
     <logger name="com.github.dockerjava" level="INFO"/>
+
+    <!-- Turn down noise from netty in gRPC example -->
+    <logger name="io.grpc.netty" level="INFO"/>
     <!-- Turn down http client noise -->
     <logger name="org.apache.hc.client5.http.wire" level="INFO"/>
 
