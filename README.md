@@ -1,6 +1,4 @@
 [![GolpoAI](https://img.shields.io/badge/watch-intro-blue)](https://video.golpoai.com/share/53934a0a-8971-43b6-93cc-217f6663bf28 "GolpoAI")
-[![NotebookLM](https://img.shields.io/badge/listen%20to-this%20repo-blue)](https://notebooklm.google.com/notebook/15ab2fde-4d85-40ed-a7cf-a6fc83223680/audio "NotebookLM")
-[![Sourcegraph](https://img.shields.io/badge/search-this%20repo-blue)](https://sourcegraph.com/github.com/pbernet/akka_streams_tutorial "Sourcegraph")
 [![Build Status](https://github.com/pbernet/akka_streams_tutorial/actions/workflows/ci.yml/badge.svg)](https://github.com/pbernet/akka_streams_tutorial/actions/workflows/ci.yml)
 [![Scala Steward](https://img.shields.io/badge/Scala_Steward-helping-blue.svg?style=flat&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAQCAMAAAARSr4IAAAAVFBMVEUAAACHjojlOy5NWlrKzcYRKjGFjIbp293YycuLa3pYY2LSqql4f3pCUFTgSjNodYRmcXUsPD/NTTbjRS+2jomhgnzNc223cGvZS0HaSD0XLjbaSjElhIr+AAAAAXRSTlMAQObYZgAAAHlJREFUCNdNyosOwyAIhWHAQS1Vt7a77/3fcxxdmv0xwmckutAR1nkm4ggbyEcg/wWmlGLDAA3oL50xi6fk5ffZ3E2E3QfZDCcCN2YtbEWZt+Drc6u6rlqv7Uk0LdKqqr5rk2UCRXOk0vmQKGfc94nOJyQjouF9H/wCc9gECEYfONoAAAAASUVORK5CYII=)](https://scala-steward.org)
 
@@ -20,8 +18,8 @@ and [Pekko HTTP](https://pekko.apache.org/docs/pekko-http/current/) tutorials, b
 > source alternative. A BIG Thank you to the committed Pekko committers.
 >
 > The branch <a href="https://github.com/pbernet/akka_streams_tutorial/tree/migrate_pekko">migrate_pekko</a>
-> contains the migration (with a few losses). This is the only maintained branch.
-> Currently we tentatively migrate to Scala 3 and the Pekko 2.x milestone builds.
+> contains the migration. The other maintained branch is `migrate_pekko_grpc`.
+> The examples run on Scala 3 and Pekko 2.x.
 
 ## Project Description
 
@@ -33,7 +31,7 @@ exactly this feeling by offering a collection of runnable examples in Scala and 
 
 ### Prerequisites
 
-* Java: Minimum is **Java 17**, we currently run on **Java 21**. Either distribution works:
+* Java: Minimum is **Java 17**, currently on **Java 21**. Either distribution works:
   [Temurin](https://adoptium.net/temurin/releases) or [GraalVM](https://www.graalvm.org/downloads).
   CI builds and tests are on Java 17 (Temurin).
 * [sbt](https://www.scala-sbt.org/download): the build uses sbt 2.x. The version is pinned in
@@ -46,7 +44,7 @@ exactly this feeling by offering a collection of runnable examples in Scala and 
 1. Clone the repository: `git clone https://github.com/pbernet/akka_streams_tutorial.git`
 2. Navigate to the project directory: `cd akka_streams_tutorial`
 3. Compile the project: `sbt compile`
-4. Run the tests: `sbt testFull`
+4. Run the tests: `sbt test`
 
 ### Running Examples
 
