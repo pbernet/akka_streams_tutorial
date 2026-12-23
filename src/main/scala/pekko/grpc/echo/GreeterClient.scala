@@ -3,21 +3,20 @@ package pekko.grpc.echo
 import org.apache.pekko.Done
 import org.apache.pekko.actor.{ActorSystem, Scheduler}
 import org.apache.pekko.grpc.GrpcClientSettings
-import pekko.grpc.echo.gen.*
+import org.apache.pekko.pattern.{after, retry}
 import org.apache.pekko.stream.RestartSettings
 import org.apache.pekko.stream.scaladsl.{RestartSource, Sink, Source}
 import org.slf4j.{Logger, LoggerFactory}
+import pekko.grpc.echo.gen.*
 
 import scala.collection.parallel.CollectionConverters.*
-import scala.concurrent.{ExecutionContext, Future}
 import scala.concurrent.duration.DurationInt
+import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success}
-
 
 /**
   * gRPC client to run against [[GreeterServer]]
   * Playground to test different ways of interaction, with a focus on resilience
-  *
   */
 object GreeterClient {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
@@ -28,15 +27,14 @@ object GreeterClient {
 
   // For all requests
   // set config:
-  // https://pekko.apache.org/docs/pekko-grpc/current/client/configuration.html#using-akka-discovery-for-endpoint-discovery
+  // https://pekko.apache.org/docs/pekko-grpc/current/client/configuration.html#using-pekko-discovery-for-endpoint-discovery
   // and metadata:
   // https://pekko.apache.org/docs/pekko-grpc/current/client/details.html#request-metadata
-  val clientSettings = GrpcClientSettings
+  val clientSettings: GrpcClientSettings = GrpcClientSettings
     .connectToServiceAt("127.0.0.1", 8081)
     .withTls(false)
 
   val client: GreeterService = GreeterServiceClient(clientSettings)
-
 
   def main(args: Array[String]): Unit = {
     // Comment out to run examples in isolation
@@ -44,7 +42,6 @@ object GreeterClient {
     (1 to 2).par.foreach(each => runStreamingRequestExample(each))
     (1 to 2).par.foreach(each => runStreamingReplyExample(each))
   }
-
 
   // Send single message and wait for ACK (to get message serialisation). Retry on failure
   def runSingleRequestReplyExample(id: Int): Unit = {
@@ -56,9 +53,7 @@ object GreeterClient {
         .recoverWith {
           case ex: RuntimeException =>
             logger.warn(s"Client: $id about to retry for element: $each, because of: $ex")
-            Thread.sleep(1000)
-            sendAndReceive(each)
-          case e: Throwable => Future.failed(e)
+            after(1.second)(sendAndReceive(each))
         }
     }
 
@@ -77,7 +72,6 @@ object GreeterClient {
     withRetry(() => client.itKeepsTalking(source), id)
   }
 
-
   def runStreamingReplyExample(id: Int): Unit = {
     val restartSettings = RestartSettings(1.second, 10.seconds, 0.2).withMaxRestarts(10, 1.minute)
     val restartSource = RestartSource.withBackoff(restartSettings) { () =>
@@ -91,17 +85,17 @@ object GreeterClient {
       case Success(_) =>
         logger.info("streamingReply done")
       case Failure(e) =>
-        logger.info(s"Error streamingReply: $e")
+        logger.warn(s"Error streamingReply: $e")
     }
   }
 
   // Use pekko retry to handle case when server is not reachable
-  private def withRetry(fun: () => Future[HelloReply], id: Int) = {
+  private def withRetry(fun: () => Future[HelloReply], id: Int): Unit = {
     implicit val scheduler: Scheduler = system.scheduler
     val maxAttempts = 10
     val delay = 1
 
-    val retried = org.apache.pekko.pattern.retry[HelloReply](
+    val retried = retry[HelloReply](
       attempt = fun,
       attempts = maxAttempts,
       delay = delay.second)
@@ -110,7 +104,7 @@ object GreeterClient {
       case Success(msg) =>
         logger.info(s"Client: $id received streamingReply: $msg")
       case Failure(e) =>
-        logger.info(s"Server not reachable on initial request after: $maxAttempts attempts within ${maxAttempts*delay} seconds. Give up. Ex: $e")
+        logger.warn(s"Server not reachable on initial request after: $maxAttempts attempts within ${maxAttempts * delay} seconds. Give up. Ex: $e")
     }
   }
 }

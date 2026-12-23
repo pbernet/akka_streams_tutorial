@@ -3,15 +3,15 @@ package pekko.grpc.echo
 import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.grpc.GrpcClientSettings
-import pekko.grpc.echo.gen.*
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.stream.ThrottleMode
 import org.apache.pekko.stream.scaladsl.Source
 import org.slf4j.{Logger, LoggerFactory}
+import pekko.grpc.echo.gen.*
 
 import scala.collection.parallel.CollectionConverters.*
-import scala.concurrent.{ExecutionContext, Future}
 import scala.concurrent.duration.DurationInt
+import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success}
 
 /**
@@ -23,13 +23,12 @@ import scala.util.{Failure, Success}
   *
   * Doc:
   * https://pekko.apache.org/docs/pekko-grpc/current/server/walkthrough.html
-  * https://developer.lightbend.com/guides/akka-grpc-quickstart-scala
-  *
+  * https://github.com/apache/pekko-grpc-quickstart-scala.g8
   */
 object GrpcChatEcho {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
-  val systemServer = ActorSystem("GrpcChatEchoServer")
-  val systemClient = ActorSystem("GrpcChatEchoClient")
+  val systemServer: ActorSystem = ActorSystem("GrpcChatEchoServer")
+  val systemClient: ActorSystem = ActorSystem("GrpcChatEchoClient")
 
   val (host, port) = ("127.0.0.1", 8081)
 
@@ -38,7 +37,7 @@ object GrpcChatEcho {
     (1 to 2).par.foreach(each => client(each, systemClient, host, port))
   }
 
-  def server(system: ActorSystem, host: String, port: Int) = {
+  def server(system: ActorSystem, host: String, port: Int): Unit = {
     implicit val sys: ActorSystem = system
     implicit val ec: ExecutionContext = system.dispatcher
 
@@ -54,13 +53,12 @@ object GrpcChatEcho {
         val address = binding.localAddress
         logger.info(s"gRPC server bound to: ${address.getHostString}:${address.getPort}")
       case Failure(ex) =>
-        logger.info("Failed to bind gRPC endpoint, terminating system", ex)
+        logger.error("Failed to bind gRPC endpoint, terminating system", ex)
         system.terminate()
     }
   }
 
-
-  def client(id: Int, system: ActorSystem, host: String, port: Int) = {
+  def client(id: Int, system: ActorSystem, host: String, port: Int): Unit = {
     implicit val sys: ActorSystem = system
     implicit val ec: ExecutionContext = system.dispatcher
 
@@ -87,7 +85,7 @@ object GrpcChatEcho {
         case Success(_) =>
           logger.info("streamingRequestReply done")
         case Failure(e) =>
-          logger.info(s"Error streamingRequestReply: $e")
+          logger.warn(s"Error streamingRequestReply: $e")
       }
     }
 

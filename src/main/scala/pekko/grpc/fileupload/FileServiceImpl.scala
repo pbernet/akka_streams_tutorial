@@ -1,11 +1,11 @@
 package pekko.grpc.fileupload
 
 import org.apache.pekko.NotUsed
-import pekko.grpc.fileupload.gen.{FileService, FileUploadRequest, FileUploadResponse}
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.{FileIO, Sink, Source}
 import org.apache.pekko.util.ByteString
 import org.slf4j.{Logger, LoggerFactory}
+import pekko.grpc.fileupload.gen.{FileService, FileUploadRequest, FileUploadResponse, Status}
 
 import java.nio.file.Paths
 import scala.concurrent.Future
@@ -21,16 +21,14 @@ import scala.concurrent.Future
   *
   *  - Since it is difficult to run to a Sink with a dynamic file name,
   *    we use the alsoTo operator as a workaround to achieve this, see:
-  *    https://stackoverflow.com/questions/45192072/using-dynamic-sink-destination-in-pekko-streams
+  *    https://stackoverflow.com/questions/45192072/using-dynamic-sink-destination-in-akka-streams
   *    https://github.com/akka/akka/issues/18969
   *
   *  - Using pekko-streams we get a Source with file chunks,
   *    instead of a hook to [[io.grpc.stub.StreamObserver]] as in the Java example.
   *    Dealing with server failures thus may become more cumbersome.
   *
-  *
-  * For details about prefixAndTail/flatMapConcat see: [[HandleFirstElementSpecially]]
-  *
+  * For details about prefixAndTail/flatMapConcat see: [[sample.stream_shared_state.HandleFirstElementSpecially]]
   */
 class FileServiceImpl(implicit mat: Materializer) extends FileService {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
@@ -47,6 +45,6 @@ class FileServiceImpl(implicit mat: Materializer) extends FileService {
       tail
         .map(chunk => ByteString(chunk.getFile.content.toByteArray))
         .alsoTo(dynamicSink)
-    }.runWith(Sink.ignore).map(done => FileUploadResponse.defaultInstance.withStatus(pekko.grpc.fileupload.gen.Status.SUCCESS))
+    }.runWith(Sink.ignore).map(_ => FileUploadResponse.defaultInstance.withStatus(Status.SUCCESS))
   }
 }

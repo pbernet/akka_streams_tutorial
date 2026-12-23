@@ -1,18 +1,17 @@
 package pekko.grpc.fileupload
 
 import org.apache.pekko.actor.ActorSystem
-import pekko.grpc.fileupload.gen.FileServiceHandler
 import org.apache.pekko.http.scaladsl.Http
 import org.slf4j.{Logger, LoggerFactory}
+import pekko.grpc.fileupload.gen.FileServiceHandler
 
-import scala.concurrent.{ExecutionContext, Future}
 import scala.concurrent.duration.DurationInt
+import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success}
 
 /**
   * gRPC server to serve [[FileServiceImpl]]
   * Protobuf resource file: src/main/protobuf/fileupload.proto
-  *
   */
 object FileServer {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
@@ -36,7 +35,7 @@ object FileServer {
         val address = binding.localAddress
         logger.info(s"gRPC server bound to: ${address.getHostString}:${address.getPort}")
       case Failure(ex) =>
-        logger.info("Failed to bind gRPC endpoint, terminating system", ex)
+        logger.error("Failed to bind gRPC endpoint, terminating system", ex)
         system.terminate()
     }
   }
