@@ -74,6 +74,10 @@ operators in action.
 The `*Echo` example series implement round trips e.g. [HttpFileEcho](src/main/scala/akkahttp/HttpFileEcho.scala)
   and [WebsocketEcho](src/main/scala/akkahttp/WebsocketEcho.scala)
 
+The [gRPC examples](src/main/scala/pekko/grpc/echo) ([GreeterServer](src/main/scala/pekko/grpc/echo/GreeterServer.scala)/[GreeterClient](src/main/scala/pekko/grpc/echo/GreeterClient.scala), [GrpcChatEcho](src/main/scala/pekko/grpc/echo/GrpcChatEcho.scala))
+and a [chunked file upload](src/main/scala/pekko/grpc/fileupload/FileServiceImpl.scala) use [Pekko gRPC](https://pekko.apache.org/docs/pekko-grpc/current/).
+The stubs are generated from [src/main/protobuf](src/main/protobuf) by the `pekko-grpc-sbt-plugin` on `sbt compile` or `Rebuild Project` in IDEA.
+
 Using [testcontainers](https://www.testcontainers.org) allows running realistic integration test scenarios with just one
 click:
 
