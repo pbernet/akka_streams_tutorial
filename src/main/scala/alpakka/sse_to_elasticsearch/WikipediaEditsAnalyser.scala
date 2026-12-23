@@ -8,9 +8,13 @@ import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.embedding.onnx.bgesmallenv15q.BgeSmallEnV15QuantizedEmbeddingModel
 import dev.langchain4j.model.openai.OpenAiChatModel
 import dev.langchain4j.rag.DefaultRetrievalAugmentor
-import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever
+import dev.langchain4j.rag.content.Content
+import dev.langchain4j.rag.content.retriever.{ContentRetriever, EmbeddingStoreContentRetriever}
+import dev.langchain4j.rag.query.Query
 import dev.langchain4j.rag.query.router.DefaultQueryRouter
 import dev.langchain4j.service.AiServices
+import dev.langchain4j.store.embedding.filter.Filter
+import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore
 import io.circe.*
 import io.circe.generic.auto.*
@@ -48,9 +52,12 @@ import java.io.FileInputStream
 import java.net.URLEncoder
 import java.nio.file.Paths
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.regex.Pattern
 import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
+import scala.jdk.CollectionConverters.*
 import scala.sys.process.{Process, stringSeqToProcess}
 import scala.util.control.NonFatal
 import scala.util.{Failure, Success}
@@ -77,6 +84,63 @@ import scala.util.{Failure, Success}
   */
 trait Assistant {
   def answer(query: String): String
+}
+
+/**
+  * RAG retrieval over the Wikipedia extracts in a local [[InMemoryEmbeddingStore]]
+  *
+  * Embedding similarity ranks by topic, not by name
+  * When the question names a known person, retrieve only from articles where NER found that person
+  * Otherwise, search unfiltered
+  */
+class PersonFilteredContentRetriever extends ContentRetriever {
+  private val logger: Logger = LoggerFactory.getLogger(this.getClass)
+  private val embeddingStore = new InMemoryEmbeddingStore[TextSegment]()
+  private val embeddingModel = new BgeSmallEnV15QuantizedEmbeddingModel()
+  // Segment metadata key holding the persons NER found in the segment's article, one per line
+  private val personsMetadataKey = "persons"
+  // All persons in the embedding store, to detect which of them a chat question mentions
+  private val knownPersons = ConcurrentHashMap.newKeySet[String]()
+
+  private val retriever = EmbeddingStoreContentRetriever.builder()
+    .embeddingStore(embeddingStore)
+    .embeddingModel(embeddingModel)
+    .maxResults(2)
+    .minScore(0.6)
+    // A null filter means no filter
+    .dynamicFilter(query => personFilter(query.text()).orNull)
+    .build()
+
+  def add(title: String, content: String, personsFound: List[String]): Unit = {
+    val persons = personsFound.distinct
+    persons.foreach(knownPersons.add)
+    val document = Document.from(content)
+    val splitter = DocumentSplitters.recursive(300, 0)
+    val segments = splitter
+      .split(document)
+      .stream()
+      .map { segment =>
+        // Tag every segment with the persons of the whole article, so a filter by person finds all its segments
+        val metadata = segment.metadata()
+        if (persons.nonEmpty) metadata.put(personsMetadataKey, persons.mkString("\n"))
+        TextSegment.from(s"Title: $title\n\n${segment.text()}", metadata)
+      }
+      .toList
+    val embeddings = embeddingModel.embedAll(segments).content()
+    embeddingStore.addAll(embeddings, segments)
+  }
+
+  override def retrieve(query: Query): java.util.List[Content] = retriever.retrieve(query)
+
+  private def personFilter(question: String): Option[Filter] = {
+    val mentionedPersons = knownPersons.asScala.toList.filter { name =>
+      Pattern.compile(s"(?iU)\\b${Pattern.quote(name)}\\b").matcher(question).find()
+    }
+    if (mentionedPersons.nonEmpty) logger.info(s"Chat retrieval: filtered by persons: $mentionedPersons")
+    mentionedPersons
+      .map(name => metadataKey(personsMetadataKey).containsString(name): Filter)
+      .reduceOption(_.or(_))
+  }
 }
 
 object WikipediaEditsAnalyser {
@@ -109,14 +173,8 @@ object WikipediaEditsAnalyser {
     // 1.5 model from https://opennlp.sourceforge.net/models-1.5
     private val personModel = new TokenNameFinderModel(new FileInputStream(Paths.get("src/main/resources/en-ner-person.bin").toFile))
 
-    private val embeddingStore = new InMemoryEmbeddingStore[TextSegment]()
-    private val embeddingModel = new BgeSmallEnV15QuantizedEmbeddingModel()
-    private val contentRetriever = EmbeddingStoreContentRetriever.builder()
-      .embeddingStore(embeddingStore)
-      .embeddingModel(embeddingModel)
-      .maxResults(2)
-      .minScore(0.6)
-      .build()
+    private val contentRetriever = new PersonFilteredContentRetriever()
+
     private val openAiApiKey: String = sys.env.getOrElse("OPENAI_API_KEY", "")
     private val openAiModelName = "gpt-6-luna"
     private val openAiReasoningEffort = "none"
@@ -564,7 +622,7 @@ object WikipediaEditsAnalyser {
 
     private val embeddingStoreSink = Flow[Ctx]
       .filter(ctx => ctx.content.nonEmpty)
-      .map(ctx => addToEmbeddingStore(ctx.change.title, ctx.content))
+      .map(ctx => contentRetriever.add(ctx.change.title, ctx.content, ctx.personsFoundLocal ++ ctx.personsFoundRemote))
       .to(Sink.ignore)
 
 
@@ -868,23 +926,6 @@ object WikipediaEditsAnalyser {
         logger.info(s"Read typed: ${result.size}. 1st element: ${result.head}")
         logger.info(s"Read raw: ${resultRaw.size}. 1st element: ${resultRaw.head}")
       }
-    }
-
-    private def addToEmbeddingStore(title: String, content: String): Unit = {
-      val document = Document.from(content)
-      val splitter = DocumentSplitters.recursive(300, 0)
-      val segments = splitter
-        .split(document)
-        .stream()
-        .map(segment =>
-          TextSegment.from(
-            s"Title: $title\n\n${segment.text()}",
-            segment.metadata()
-          )
-        )
-        .toList
-      val embeddings = embeddingModel.embedAll(segments).content()
-      embeddingStore.addAll(embeddings, segments)
     }
   }
 }
