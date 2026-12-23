@@ -7,6 +7,7 @@ import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model.sse.ServerSentEvent
 import org.apache.pekko.http.scaladsl.model.{HttpRequest, HttpResponse, Uri}
+import org.apache.pekko.http.scaladsl.settings.{ConnectionPoolSettings, ParserSettings}
 import org.apache.pekko.stream.connectors.sse.scaladsl.EventSource
 import org.apache.pekko.stream.scaladsl.{Flow, Sink, Source}
 import org.apache.pekko.stream.{Supervision, ThrottleMode}
@@ -59,7 +60,10 @@ object SSEClientWikipediaEdits {
     }
 
     private def sseClient() = {
-      val send: HttpRequest => Future[HttpResponse] = Http().singleRequest(_)
+      // The SSE stream is one endless chunked entity: lift the default max-chunk-count (100000) for this request only
+      val ssePoolSettings: ConnectionPoolSettings = ConnectionPoolSettings(system)
+        .withUpdatedConnectionSettings(_.withParserSettings(ParserSettings.forClient(system).withMaxChunkCount(Int.MaxValue)))
+      val send: HttpRequest => Future[HttpResponse] = Http().singleRequest(_, settings = ssePoolSettings)
 
       val eventSource: Source[ServerSentEvent, NotUsed] =
         EventSource(

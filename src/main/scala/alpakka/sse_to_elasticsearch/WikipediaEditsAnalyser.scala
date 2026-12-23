@@ -31,6 +31,7 @@ import org.apache.pekko.http.scaladsl.model.headers.`User-Agent`
 import org.apache.pekko.http.scaladsl.model.sse.ServerSentEvent
 import org.apache.pekko.http.scaladsl.server.Directives.{as, complete, concat, entity, get, getFromFile, onComplete, path, pathEndOrSingleSlash, pathPrefix, post}
 import org.apache.pekko.http.scaladsl.server.Route
+import org.apache.pekko.http.scaladsl.settings.{ConnectionPoolSettings, ParserSettings}
 import org.apache.pekko.http.scaladsl.unmarshalling.Unmarshal
 import org.apache.pekko.stream.*
 import org.apache.pekko.stream.connectors.elasticsearch.*
@@ -199,13 +200,17 @@ object WikipediaEditsAnalyser {
 
     import org.apache.pekko.http.scaladsl.unmarshalling.sse.EventStreamUnmarshalling.*
 
+    // The SSE stream is one endless chunked entity: lift the default max-chunk-count (100000) for this request only
+    val ssePoolSettings: ConnectionPoolSettings = ConnectionPoolSettings(system)
+      .withUpdatedConnectionSettings(_.withParserSettings(ParserSettings.forClient(system).withMaxChunkCount(Int.MaxValue)))
+
     val restartSettings = RestartSettings(1.second, 10.seconds, 0.2).withMaxRestarts(10, 1.minute)
     val restartSource = RestartSource.withBackoff(restartSettings) { () =>
       Source.futureSource {
         Http()
           .singleRequest(HttpRequest(
             uri = "https://stream.wikimedia.org/v2/stream/recentchange"
-          ))
+          ), settings = ssePoolSettings)
           .flatMap(Unmarshal(_).to[Source[ServerSentEvent, NotUsed]])
       }.withAttributes(ActorAttributes.supervisionStrategy(decider))
     }
