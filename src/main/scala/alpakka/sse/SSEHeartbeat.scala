@@ -18,7 +18,7 @@ import scala.util.{Failure, Success}
 /**
   * Basic heartbeat example, enhanced with an additional backoffClient which is recovering
   * after RuntimeException on server, see Doc RestartSource:
-  * https://doc.akka.io/docs/akka/current/stream/stream-error.html?language=scala#delayed-restarts-with-a-backoff-operator
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-error.html#delayed-restarts-with-a-backoff-operator
   *
   */
 object SSEHeartbeat {

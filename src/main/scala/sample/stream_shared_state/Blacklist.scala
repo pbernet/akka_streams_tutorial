@@ -13,7 +13,7 @@ import scala.language.reflectiveCalls
   * Inject shared state (e.g. Blacklist) from outside the flow execution
   *
   * Implementation doc:
-  * https://doc.akka.io/docs/akka/current/stream/stream-customize.html#custom-materialized-values
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-customize.html#custom-materialized-values
   *
   * Similar to [[ParametrizedFlow]]
   *

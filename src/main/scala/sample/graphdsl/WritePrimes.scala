@@ -14,7 +14,7 @@ import scala.util.{Failure, Success}
 
 /**
   * Construct a graph with the GraphDSL
-  * https://doc.akka.io/docs/akka/current/stream/stream-graphs.html?language=scala#constructing-graphs
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-graphs.html#constructing-graphs
   *
   */
 object WritePrimes {
@@ -49,9 +49,9 @@ object WritePrimes {
     // partition primes to both sinks using graph DSL
     // Alternatives:
     // partition:
-    // https://doc.akka.io/docs/akka/current/stream/operators/Partition.html
+    // https://pekko.apache.org/docs/pekko/current/stream/operators/Partition.html
     // alsoTo:
-    // https://doc.akka.io/docs/akka/current/stream/stream-flows-and-basics.html
+    // https://pekko.apache.org/docs/pekko/current/stream/stream-flows-and-basics.html
     val graph = GraphDSL.createGraph(slowSink, consoleSink)((_, _)) { implicit builder =>
       (slow, console) =>
         import GraphDSL.Implicits.*

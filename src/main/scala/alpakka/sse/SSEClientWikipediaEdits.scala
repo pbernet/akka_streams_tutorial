@@ -31,7 +31,7 @@ case class Change(timestamp: Long, serverName: String, user: String, cmdType: St
   * Consume the WikipediaEdits stream which is implemented with SSE - see:
   * https://wikitech.wikimedia.org/wiki/EventStreams
   *
-  * Uses Alpakka SSE client, Doc: https://doc.akka.io/docs/alpakka/current/sse.html
+  * Uses Alpakka SSE client, Doc: https://pekko.apache.org/docs/pekko-connectors/current/sse.html
   * Similar usage in [[alpakka.sse_to_elasticsearch.WikipediaEditsAnalyser]])
   */
 object SSEClientWikipediaEdits {

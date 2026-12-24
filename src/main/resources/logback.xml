@@ -15,7 +15,7 @@
             <charset>utf8</charset>
         </encoder>
     </appender>
-    <!-- Doc: https://doc.akka.io/docs/akka/current/typed/logging.html#slf4j-backend -->
+    <!-- Doc: https://pekko.apache.org/docs/pekko/current/typed/logging.html#slf4j-backend -->
     <appender name="ASYNC" class="ch.qos.logback.classic.AsyncAppender">
         <queueSize>8192</queueSize>
         <neverBlock>true</neverBlock>

@@ -32,7 +32,7 @@ import scala.concurrent.{Await, ExecutionContextExecutor, Future}
   *
   * Doc:
   * https://ministack.org
-  * https://doc.akka.io/docs/alpakka/current/kinesis.html
+  * https://pekko.apache.org/docs/pekko-connectors/current/kinesis.html
   */
 class FirehoseEcho(urlWithMappedPort: URI = new URI("http://localhost:4566"), accessKey: String = "accessKey", secretKey: String = "secretKey", region: String = "us-east-1") {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)

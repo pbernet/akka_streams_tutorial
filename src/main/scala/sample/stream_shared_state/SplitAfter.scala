@@ -17,7 +17,7 @@ import scala.util.{Failure, Success}
   * Similar streams operator: groupedWithin
   *
   * Inspired by:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source-or-Flow/splitAfter.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source-or-Flow/splitAfter.html
   *
   * Note that this implementation can be materialized many times because the
   * stateful decision is done in statefulMapConcat, see discussion:

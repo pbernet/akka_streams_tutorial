@@ -27,7 +27,7 @@ import scala.concurrent.duration.DurationInt
   *  - SEDA (Staged Event-Driven Architecture)  provides asynchronous in-memory messaging within a single CamelContext
   *
   * Doc:
-  * https://doc.akka.io/docs/akka/current/stream/reactive-streams-interop.html
+  * https://pekko.apache.org/docs/pekko/current/stream/reactive-streams-interop.html
   * https://camel.apache.org/components/4.14.x/reactive-streams-component.html
   * https://camel.apache.org/components/4.14.x/seda-component.html
   * https://projectreactor.io/docs/core/release/reference/

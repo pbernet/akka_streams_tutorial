@@ -9,7 +9,7 @@ import org.apache.pekko.actor.typed.javadsl.Receive;
 /**
  * Akka Typed example 1:1
  * Doc:
- * https://doc.akka.io/docs/akka/current/typed/actors.html
+ * https://pekko.apache.org/docs/pekko/current/typed/actors.html
  *
  */
 public class HelloWorldMain extends AbstractBehavior<HelloWorldMain.Start> {

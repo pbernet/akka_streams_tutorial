@@ -16,7 +16,7 @@ import scala.util.{Failure, Success}
   * added MergePrioritized Feature
   *
   * Doc:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source/combine.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source/combine.html
   * https://softwaremill.com/akka-2.5.4-features
   */
 

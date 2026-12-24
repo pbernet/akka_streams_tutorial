@@ -27,7 +27,7 @@ import scala.util.{Failure, Success}
   * Inspired by:
   * https://stackoverflow.com/questions/41316173/akka-websocket-how-to-close-connection-by-server?rq=1
   * https://stackoverflow.com/questions/69380115/akka-how-to-close-a-websocket-connection-from-server
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source/actorRef.html?_ga#description
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source/actorRef.html#description
   */
 object WebsocketEchoActors extends ClientCommon {
   def main(args: Array[String]): Unit = {

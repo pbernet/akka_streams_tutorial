@@ -14,7 +14,7 @@ import scala.util.Failure
   * n parallel clients -> blocking resource (simulated by java.util.concurrent.BlockingQueue) -> slowSink
   *
   * Doc:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source/unfoldResource.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source/unfoldResource.html
   */
 object PublishToBlockingResource {
   def main(args: Array[String]): Unit = {

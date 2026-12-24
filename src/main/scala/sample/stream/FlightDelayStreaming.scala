@@ -20,7 +20,7 @@ import scala.util.{Failure, Success, Try}
   *  - aggregates flight delay records per carrier from a csv file
   *  - uses akka stream operators (no graphs)
   *  - shows "stateful processing" with reduce-by-key, see
-  *    https://doc.akka.io/docs/akka/current/stream/stream-cookbook.html#implementing-reduce-by-key
+  *    https://pekko.apache.org/docs/pekko/current/stream/stream-cookbook.html#implementing-reduce-by-key
   *  - uses [[sample.graphstage.ThroughputMonitor]] to collect benchmarks
   *
   * For testing, we use the shortened csv data file: 2008_subset.csv

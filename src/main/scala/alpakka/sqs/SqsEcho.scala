@@ -31,7 +31,7 @@ import scala.concurrent.{Await, ExecutionContextExecutor}
   * - Be warned that running against AWS (and thus setting up resources) can cost you money
   *
   * Doc:
-  * https://doc.akka.io/docs/alpakka/current/sqs.html
+  * https://pekko.apache.org/docs/pekko-connectors/current/sqs.html
   * https://ministack.org
   */
 class SqsEcho(urlWithMappedPort: URI = new URI(""), accessKey: String = "", secretKey: String = "", region: String = "") {

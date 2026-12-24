@@ -12,7 +12,7 @@ import scala.util.{Failure, Success}
   * Inspired by:
   * https://stackoverflow.com/questions/40743047/handle-akka-streams-first-element-specially
   * Doc:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source-or-Flow/prefixAndTail.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source-or-Flow/prefixAndTail.html
   *
   * Similar to: [[DeferredStreamCreation]]
   *

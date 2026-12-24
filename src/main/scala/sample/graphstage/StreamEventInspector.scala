@@ -9,16 +9,17 @@ import org.slf4j.{Logger, LoggerFactory}
   * Inspired by: https://gist.github.com/hochgi/cc354f9b80ca427a4f4d7313c78e4350
   *
   * From the doc:
-  * https://doc.akka.io/docs/akka/current/stream/stream-customize.html#custom-processing-with-graphstage
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-customize.html#custom-processing-with-graphstage
   *
   * A GraphStage can be used to create arbitrary atomic operators with any number of input or output ports.
   * GraphStages are atomic and allow state to be maintained inside it in a safe way.
   * GraphStage is a counterpart of the GraphDSL.create() method which creates new stream processing operators by composing others.
   *
   * See also:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source-or-Flow/monitor.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source-or-Flow/monitor.html
   *
   * Hooks:
+  *
   * @param onUpstreamFinishInspection
   * @param onUpstreamFailureInspection
   * @param onDownstreamFinishInspection

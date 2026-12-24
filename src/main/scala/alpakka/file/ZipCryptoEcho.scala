@@ -38,7 +38,7 @@ import scala.util.{Failure, Success}
   * [[https://bouncycastle.org]] , which is faster and behaves in a "linear fashion".
   *
   * Inspired by:
-  *  - [[https://doc.akka.io/docs/alpakka/current/file.html#zip-archive]]
+  *  - [[https://pekko.apache.org/docs/pekko-connectors/current/file.html#zip-archive]]
   *  - [[https://gist.github.com/TimothyKlim/ec5889aa23400529fd5e]]
   */
 

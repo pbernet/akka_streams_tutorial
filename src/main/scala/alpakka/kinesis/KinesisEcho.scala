@@ -63,7 +63,7 @@ class KinesisEcho(urlWithMappedPort: URI = new URI(""), accessKey: String = "", 
         .region(Region.of(region))
         .httpClient(PekkoHttpClient.builder().withActorSystem(system).build())
         // Possible to configure retry policy
-        // see https://doc.akka.io/docs/alpakka/current/aws-shared-configuration.html
+        // see https://pekko.apache.org/docs/pekko-connectors/current/aws-shared-configuration.html
         // .overrideConfiguration(...)
         .build()
     } else {
@@ -77,7 +77,7 @@ class KinesisEcho(urlWithMappedPort: URI = new URI(""), accessKey: String = "", 
         .region(Region.EU_WEST_1)
         .httpClient(PekkoHttpClient.builder().withActorSystem(system).build())
         // Possible to configure retry policy
-        // see https://doc.akka.io/docs/alpakka/current/aws-shared-configuration.html
+        // see https://pekko.apache.org/docs/pekko-connectors/current/aws-shared-configuration.html
         // .overrideConfiguration(...)
         .build()
     }

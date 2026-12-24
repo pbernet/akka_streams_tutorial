@@ -19,7 +19,7 @@ import scala.concurrent.duration.*
   * Initial version shamelessly stolen from:
   * https://github.com/calvinlfer/akka-http-streaming-response-examples/blob/master/src/main/scala/com/experiments/calvin/WebsocketStreamsMain.scala
   * Doc:
-  * http://doc.akka.io/docs/akka/current/scala/stream/stream-dynamic.html#dynamic-fan-in-and-fan-out-with-mergehub-and-broadcasthub
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-dynamic.html#dynamic-fan-in-and-fan-out-with-mergehub-broadcasthub-and-partitionhub
   */
 object WebsocketChatEcho extends ClientCommon {
   val (address, port) = ("127.0.0.1", 6002)

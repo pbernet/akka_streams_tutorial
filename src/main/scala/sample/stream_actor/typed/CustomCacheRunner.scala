@@ -18,7 +18,7 @@ import scala.concurrent.{ExecutionContextExecutor, Future}
   *  - https://blog.colinbreck.com/rethinking-streaming-workloads-with-akka-streams-part-iii
   *
   * Doc ask:
-  *  - https://doc.akka.io/docs/akka/current/typed/interaction-patterns.html#request-response-with-ask-from-outside-an-actor
+  *  - https://pekko.apache.org/docs/pekko/current/typed/interaction-patterns.html#request-response-with-ask-from-outside-an-actor
   */
 object CustomCacheRunner {
   def main(args: Array[String]): Unit = {

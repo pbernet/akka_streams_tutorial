@@ -13,7 +13,7 @@ import scala.concurrent.duration.*
   *  - Implement state timeouts
   *
   * Doc:
-  * https://doc.akka.io/docs/akka/current/typed/fsm.html
+  * https://pekko.apache.org/docs/pekko/current/typed/fsm.html
   */
 object Buncher {
   def main(args: Array[String]): Unit = {

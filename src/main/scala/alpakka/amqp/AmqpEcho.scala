@@ -18,7 +18,7 @@ import scala.util.{Failure, Random, Success}
 
 /**
   * Inspired by:
-  * https://doc.akka.io/docs/alpakka/current/amqp.html
+  * https://pekko.apache.org/docs/pekko-connectors/current/amqp.html
   *
   */
 object AmqpEcho {

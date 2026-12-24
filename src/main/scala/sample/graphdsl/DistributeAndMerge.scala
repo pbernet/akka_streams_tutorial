@@ -19,7 +19,7 @@ import scala.util.hashing.MurmurHash3
   *
   * Similar examples:
   *  - https://blog.colinbreck.com/partitioning-akka-streams-to-maximize-throughput
-  *  - https://doc.akka.io/docs/akka/current/stream/stream-cookbook.html#balancing-jobs-to-a-fixed-pool-of-workers
+  *  - https://pekko.apache.org/docs/pekko/current/stream/stream-cookbook.html#balancing-jobs-to-a-fixed-pool-of-workers
   */
 object DistributeAndMerge {
   def main(args: Array[String]): Unit = {

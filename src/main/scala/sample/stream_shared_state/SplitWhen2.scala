@@ -33,7 +33,7 @@ import scala.util.{Failure, Success}
   * https://discuss.lightbend.com/t/groupwhile-on-akka-streams/5592/3
   *
   * and by doc:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source-or-Flow/splitWhen.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source-or-Flow/splitWhen.html
   *
   * Note that this implementation can be materialized many times because the
   * stateful decision is done in statefulMapConcat, see discussion:

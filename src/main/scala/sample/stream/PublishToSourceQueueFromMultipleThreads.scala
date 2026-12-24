@@ -15,10 +15,10 @@ import scala.util.{Failure, Success}
   * n parallel publishing clients -> sourceQueue -> slowSink
   *
   * Doc:
-  * https://doc.akka.io/docs/akka/current/stream/actor-interop.html?language=scala#source-queue
+  * https://pekko.apache.org/docs/pekko/current/stream/actor-interop.html#source-queue
   *
   * Doc buffers:
-  * https://doc.akka.io/docs/akka/current/stream/stream-rate.html#buffers-in-akka-streams
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-rate.html#buffers-in-pekko-streams
   *
   * Similar example: [[MergeHubWithDynamicSources]]
   *

@@ -23,11 +23,11 @@ import scala.util.{Failure, Success}
   * From client point of view similar to [[alpakka.sse.SSEHeartbeat]]
   *
   * Doc streaming implications:
-  * https://doc.akka.io/docs/akka-http/current/implications-of-streaming-http-entity.html#implications-of-the-streaming-nature-of-request-response-entities
+  * https://pekko.apache.org/docs/pekko-http/current/implications-of-streaming-http-entity.html#implications-of-the-streaming-nature-of-request-response-entities
   *
   * Doc JSON streaming support:
-  * https://doc.akka.io/docs/akka-http/current/routing-dsl/source-streaming-support.html
-  * https://doc.akka.io/docs/akka-http/current/common/json-support.html
+  * https://pekko.apache.org/docs/pekko-http/current/routing-dsl/source-streaming-support.html
+  * https://pekko.apache.org/docs/pekko-http/current/common/json-support.html
   *
   * Remarks:
   *  - No retry logic

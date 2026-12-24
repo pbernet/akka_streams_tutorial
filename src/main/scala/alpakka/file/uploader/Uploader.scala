@@ -78,7 +78,7 @@ class Uploader(system: ActorSystem) {
     val headers: Seq[HttpHeader] = Seq(RawHeader("accept", "*/*"))
 
     // Doc ConnectionPoolSettings
-    // https://doc.akka.io/docs/akka-http/current/client-side/configuration.html#pool-settings
+    // https://pekko.apache.org/docs/pekko-http/current/client-side/configuration.html#pool-settings
     val connectionPoolSettings = ConnectionPoolSettings(system)
       .withUpdatedConnectionSettings({ settings =>
         settings

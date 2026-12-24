@@ -10,8 +10,8 @@ import scala.util.{Failure, Success}
 
 /**
   * Doc:
-  * https://doc.akka.io/docs/akka/current/stream/operators/Flow/futureFlow.html?
-  * https://doc.akka.io/docs/akka/current/stream/operators/Source-or-Flow/prefixAndTail.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Flow/futureFlow.html
+  * https://pekko.apache.org/docs/pekko/current/stream/operators/Source-or-Flow/prefixAndTail.html
   *
   * Deferred stream creation of tail elements based on the first element
   *

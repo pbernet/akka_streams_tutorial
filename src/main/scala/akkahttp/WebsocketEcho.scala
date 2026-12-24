@@ -39,7 +39,7 @@ trait ClientCommon {
       case BinaryMessage.Streamed(binaryStream) => binaryStream.runWith(Sink.ignore)
     }
 
-  // see https://doc.akka.io/docs/akka-http/current/client-side/websocket-support.html?language=scala#half-closed-websockets
+  // see https://pekko.apache.org/docs/pekko-http/current/client-side/websocket-support.html#half-closed-websockets
   def namedSource(clientname: String): Source[Message, Promise[Option[Message]]] = {
     Source
       .tick(1.second, 1.second, "tick")

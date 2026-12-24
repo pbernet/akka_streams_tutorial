@@ -25,7 +25,7 @@ import scala.concurrent.{Await, Future}
   * Tries to deliver all messages from the Kafka "hl7-input" topic to the [[alpakka.env.WebsocketServer]]
   *
   * Uses the recovery from failure approach:
-  * https://doc.akka.io/docs/alpakka-kafka/current/transactions.html#recovery-from-failure
+  * https://pekko.apache.org/docs/pekko-connectors-kafka/current/transactions.html#recovery-from-failure
   * to restart the Kafka consumer after a websocket connection issue.
   *
   * Can run in parallel with [[Kafka2SSE]]
@@ -92,7 +92,7 @@ class Kafka2Websocket(mappedPortKafka: Int = 9092) {
     (websocketClientActor, websocketConnectionStatusActor)
   }
 
-  // Doc: https://doc.akka.io/docs/alpakka-kafka/current/transactions.html
+  // Doc: https://pekko.apache.org/docs/pekko-connectors-kafka/current/transactions.html
   private def createAndRunConsumer(transactionalId: String) = {
     val innerControl = new AtomicReference[Control](Consumer.NoopControl)
 

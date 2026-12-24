@@ -21,10 +21,10 @@ import scala.concurrent.duration.*
   * Consumer M is a single consumer for all the partitions in the "messagecount consumer group"
   *
   * Commit offset positions explicitly to Kafka:
-  * https://doc.akka.io/docs/akka-stream-kafka/current/consumer.html#offset-storage-in-kafka-committing
+  * https://pekko.apache.org/docs/pekko-connectors-kafka/current/consumer.html#offset-storage-in-kafka-committing
   *
   * Use DrainingControl:
-  * https://doc.akka.io/docs/alpakka-kafka/current/consumer.html#draining-control
+  * https://pekko.apache.org/docs/pekko-connectors-kafka/current/consumer.html#draining-control
   */
 object WordCountConsumer {
   def main(args: Array[String]): Unit = {

@@ -29,7 +29,7 @@ import scala.util.{Failure, Success}
   * Run via [[alpakka.s3.S3EchoIT]] against a local S3Proxy Docker container
   *
   * Doc:
-  * https://doc.akka.io/docs/alpakka/current/s3.html
+  * https://pekko.apache.org/docs/pekko-connectors/current/s3.html
   */
 class S3Echo(urlWithMappedPort: String = "", accessKey: String = "", secretKey: String = "") {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)

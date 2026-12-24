@@ -9,7 +9,7 @@ import scala.util.{Failure, Success}
 
 /**
   * Http client for a single request from Doc:
-  * https://doc.akka.io/docs/akka-http/current/client-side/request-level.html#request-level-client-side-api
+  * https://pekko.apache.org/docs/pekko-http/current/client-side/request-level.html#request-level-client-side-api
   *
   */
 object HttpClientSingleRequest {

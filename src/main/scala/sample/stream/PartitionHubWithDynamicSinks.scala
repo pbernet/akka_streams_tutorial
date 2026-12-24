@@ -10,7 +10,7 @@ import scala.concurrent.duration.*
 
 /**
   * Inspired by:
-  * https://doc.akka.io/docs/akka/current/stream/stream-dynamic.html
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-dynamic.html
   *
   * Partitioning functions:
   * - partitionRoundRobin:        Route to only one consumer (incl. slow consumers)

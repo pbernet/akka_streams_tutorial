@@ -9,7 +9,7 @@ import java.time.LocalDateTime
 
 /**
   * Doc:
-  * https://doc.akka.io/docs/alpakka/current/patterns.html#passthrough
+  * https://pekko.apache.org/docs/pekko-connectors/current/patterns.html#passthrough
   *
   * Use [[PassThroughFlow]] to pass original value to subsequent stage
   *

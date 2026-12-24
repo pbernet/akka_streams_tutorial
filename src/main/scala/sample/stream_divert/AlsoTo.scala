@@ -11,7 +11,7 @@ import org.apache.pekko.stream.scaladsl.{Flow, Sink, Source}
   *
   * Inspired by:
   * https://blog.softwaremill.com/akka-streams-pitfalls-to-avoid-part-2-f93e60746c58
-  * https://doc.akka.io/docs/akka/current/stream/stream-cookbook.html?language=scala#logging-in-streams
+  * https://pekko.apache.org/docs/pekko/current/stream/stream-cookbook.html#logging-in-streams
   *
   */
 
