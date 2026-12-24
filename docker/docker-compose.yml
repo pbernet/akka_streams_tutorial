@@ -130,7 +130,7 @@ services:
     ports:
       - "8085:8085"
     environment:
-      - TRANSFORMERS_CACHE=/app/model_cache
+      - HF_HOME=/app/model_cache
       - PYTHONUNBUFFERED=1
     volumes:
       # Cache downloaded GLiNER model to avoid re-downloading on restart
@@ -140,7 +140,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 300s
     restart: unless-stopped
     networks:
       - runtime-net
