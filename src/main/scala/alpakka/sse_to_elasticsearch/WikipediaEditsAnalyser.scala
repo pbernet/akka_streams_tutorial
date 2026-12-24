@@ -1,5 +1,6 @@
 package alpakka.sse_to_elasticsearch
 
+import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import dev.langchain4j.data.document.Document
 import dev.langchain4j.data.document.splitter.DocumentSplitters
 import dev.langchain4j.data.message.{SystemMessage, UserMessage}
@@ -607,8 +608,18 @@ object WikipediaEditsAnalyser {
     private val englishWikipediaFilterFlow: Flow[Change, Change, NotUsed] =
       Flow[Change].filter(_.wiki == "enwiki")
 
+    // Wikipedia often sends several events per article within seconds
+    private val recentTitles: Cache[String, Unit] = Scaffeine()
+      .expireAfterWrite(2.minutes)
+      .build[String, Unit]()
+
+    private val deduplicateFlow: Flow[Change, Change, NotUsed] = Flow[Change]
+      .filter(change => change.cmdType == "edit" || change.cmdType == "new")
+      .filter(change => recentTitles.asMap().putIfAbsent(change.title, ()).isEmpty)
+
     private val nerProcessingFlow: Flow[Change, Ctx, NotUsed] = Flow[Change]
       .filter(change => !change.isBot)
+      .via(deduplicateFlow)
       .map(change => Ctx(change))
       // Decouple from the SSE source so bursts don't backpressure (and time out) the upstream
       // On overflow: drop the OLDEST queued items - we prefer freshness for a live edits feed
