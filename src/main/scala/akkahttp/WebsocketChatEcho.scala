@@ -51,7 +51,9 @@ object WebsocketChatEcho extends ClientCommon {
     val sampleProcessingFlow = Flow[String].map(i => i.toUpperCase)
 
     val (inSink: Sink[String, NotUsed], outSource: Source[String, NotUsed]) = {
-      MergeHub.source[String](1)
+      // maxTotalBufferSize is an admission limit
+      // a newly connecting client is cancelled at registration and thus disconnected
+      MergeHub.source[String](perProducerBufferSize = 1, maxTotalBufferSize = 256)
         //.wireTap(elem => logger.info(s"Server received after MergeHub: $elem"))
         .via(sampleProcessingFlow)
         .toMat(BroadcastHub.sink[String])(Keep.both).run()
