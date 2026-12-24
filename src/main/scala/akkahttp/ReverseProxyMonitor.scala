@@ -5,14 +5,14 @@ import akkahttp.ReverseProxy.Mode.Mode
 import io.circe.generic.auto.*
 import io.circe.parser.decode
 import io.circe.syntax.*
-import org.apache.pekko.NotUsed
-import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.actor.{ActorSystem, CoordinatedShutdown}
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model.*
 import org.apache.pekko.http.scaladsl.server.Directives.*
 import org.apache.pekko.http.scaladsl.server.Route
+import org.apache.pekko.stream.KillSwitches
 import org.apache.pekko.stream.scaladsl.{BroadcastHub, Flow, Sink, Source}
-import org.apache.pekko.stream.{KillSwitches, SharedKillSwitch}
+import org.apache.pekko.{Done, NotUsed}
 import org.slf4j.{Logger, LoggerFactory}
 
 import java.nio.file.Paths
@@ -94,7 +94,6 @@ object ReverseProxyMonitor {
   private val circuitBreakerStates = new ConcurrentHashMap[String, CircuitBreakerStatus]()
 
   // WebSocket broadcast hub for real-time updates
-  private var broadcastKillSwitch: SharedKillSwitch = uninitialized
   private var eventSource: Source[String, NotUsed] = uninitialized
 
   // Mode and targets of the built-in clients, shown in the dashboard header
@@ -115,11 +114,16 @@ object ReverseProxyMonitor {
       .via(sharedKillSwitch.flow)
       .runWith(BroadcastHub.sink)
 
-    broadcastKillSwitch = sharedKillSwitch
+    // Complete the dashboard WebSockets before the server unbinds, so browsers see a normal close
+    CoordinatedShutdown(system).addTask(CoordinatedShutdown.PhaseBeforeServiceUnbind, "dashboard-websockets") { () =>
+      sharedKillSwitch.shutdown()
+      Future.successful(Done)
+    }
     eventSource = source
 
     val route = createRoutes()
     val binding = Http().newServerAt("localhost", port).bind(route)
+      .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 3.seconds))
 
     targets.foreach { target =>
       logCircuitBreakerEvent(target.url, "CLOSED")
@@ -277,11 +281,5 @@ object ReverseProxyMonitor {
           getFromFile(dashboardHtml, ContentTypes.`text/html(UTF-8)`)
         }
       }
-  }
-
-  def shutdown(): Unit = {
-    if (broadcastKillSwitch != null) {
-      broadcastKillSwitch.shutdown()
-    }
   }
 }

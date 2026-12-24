@@ -89,21 +89,13 @@ object HttpFileEchoStream extends JsonProtocol {
     }
 
     val bindingFuture = Http().newServerAt(address, port).bind(routes)
+      .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 3.seconds))
     bindingFuture.onComplete {
       case Success(b) =>
         logger.info(s"Server started, listening on: ${b.localAddress}")
       case Failure(e) =>
         logger.error(s"Server could not bind to $address:$port", e)
         system.terminate()
-    }
-    sys.addShutdownHook {
-      logger.info("About to shut down...")
-      val fut = bindingFuture.map(serverBinding => serverBinding.terminate(hardDeadline = 3.seconds))
-      logger.info("Waiting for connections to terminate...")
-      val onceAllConnectionsTerminated = Await.result(fut, 10.seconds)
-      logger.info("Connections terminated")
-      onceAllConnectionsTerminated.flatMap { _ => system.terminate()
-      }
     }
   }
 

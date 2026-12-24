@@ -20,7 +20,7 @@ import sttp.ws.WebSocket
 import java.time.LocalDateTime
 import scala.collection.parallel.CollectionConverters.*
 import scala.concurrent.duration.DurationInt
-import scala.concurrent.{Await, ExecutionContextExecutor, Future, Promise}
+import scala.concurrent.{ExecutionContextExecutor, Future, Promise}
 import scala.language.postfixOps
 import scala.sys.process.{Process, stringSeqToProcess}
 import scala.util.{Failure, Success}
@@ -162,22 +162,13 @@ object WebsocketEcho extends WebSocketDirectives with ClientCommon {
     }
 
     val bindingFuture = Http().newServerAt(address, port).bind(routes)
+      .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 3.seconds))
     bindingFuture.onComplete {
       case Success(b) =>
         logger.info("Server started, listening on: " + b.localAddress)
       case Failure(e) =>
         logger.info(s"Server could not bind to $address:$port. Exception message: ${e.getMessage}")
         system.terminate()
-    }
-
-    sys.addShutdownHook {
-      logger.info("About to shutdown...")
-      val fut = bindingFuture.map(serverBinding => serverBinding.terminate(hardDeadline = 3.seconds))
-      logger.info("Waiting for connections to terminate...")
-      val onceAllConnectionsTerminated = Await.result(fut, 10.seconds)
-      logger.info("Connections terminated")
-      onceAllConnectionsTerminated.flatMap { _ => system.terminate()
-      }
     }
   }
 

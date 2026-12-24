@@ -128,11 +128,6 @@ object ReverseProxy {
     val mode = Mode.local
     clients(nbrOfClients = 10, requestsPerClient = 100, mode)
     ReverseProxyMonitor.initializeWebUI(system, mode, services(mode))
-
-    sys.addShutdownHook {
-      ReverseProxyMonitor.shutdown()
-      system.terminate()
-    }
   }
 
   // HTTP client(s)
@@ -269,6 +264,7 @@ object ReverseProxy {
       }
     }
     val futReverseProxy = Http().newServerAt(proxyHost, proxyPort).bind(handlerWithCircuitBreaker)
+      .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 3.seconds))
 
     futReverseProxy.onComplete {
       case Success(b) =>
@@ -305,6 +301,7 @@ object ReverseProxy {
         val futTargetServer = Http().newServerAt(target.host, target.port)
           .withSettings(serverSettings)
           .bind(echoRoute)
+          .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 3.seconds))
 
         futTargetServer.onComplete {
           case Success(b) =>

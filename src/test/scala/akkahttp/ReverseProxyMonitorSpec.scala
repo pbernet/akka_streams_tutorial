@@ -79,7 +79,7 @@ class ReverseProxyMonitorSpec extends AnyFunSuite with Matchers with BeforeAndAf
     Try(browser.close())
     Try(playwright.close())
     if (startedHere) {
-      ReverseProxyMonitor.shutdown()
+      // Runs coordinated shutdown, which also closes the dashboard WebSockets
       Await.ready(ReverseProxy.system.terminate(), 10.seconds)
     }
   }

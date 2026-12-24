@@ -1,6 +1,6 @@
 package alpakka.file.uploader
 
-import org.apache.pekko.actor.{ActorSystem, Terminated}
+import org.apache.pekko.actor.{ActorSystem, CoordinatedShutdown, Terminated}
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.marshalling.Marshal
 import org.apache.pekko.http.scaladsl.model.*
@@ -14,9 +14,8 @@ import org.slf4j.{Logger, LoggerFactory}
 
 import java.io.File
 import java.nio.file.Files
-import scala.compiletime.uninitialized
 import scala.concurrent.duration.*
-import scala.concurrent.{Await, ExecutionContextExecutor, Future}
+import scala.concurrent.{ExecutionContextExecutor, Future}
 import scala.util.{Failure, Success}
 
 /**
@@ -28,8 +27,6 @@ class Uploader(system: ActorSystem) {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
   implicit val systemImpl: ActorSystem = system
   implicit val executionContext: ExecutionContextExecutor = system.dispatcher
-
-  var serverBinding: Future[Http.ServerBinding] = uninitialized
 
   val (protocol, address, port) = ("http", "localhost", 6010)
 
@@ -51,23 +48,13 @@ class Uploader(system: ActorSystem) {
     }
 
     val bindingFuture = Http().newServerAt(address, port).bind(routes)
+      .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 2.seconds))
     bindingFuture.onComplete {
       case Success(b) =>
         logger.info("Mock server started, listening on: {}", b.localAddress)
-        serverBinding = bindingFuture
       case Failure(e) =>
         logger.info(s"Mock server could not bind to: $address:$port. Exception message: ${e.getMessage}")
         system.terminate()
-    }
-
-    sys.addShutdownHook {
-      logger.info("About to shutdown...")
-      val fut = bindingFuture.map(serverBinding => serverBinding.terminate(hardDeadline = 2.seconds))
-      logger.info("Waiting for connections to terminate...")
-      val onceAllConnectionsTerminated = Await.result(fut, 3.seconds)
-      logger.info("Connections terminated")
-      onceAllConnectionsTerminated.flatMap { _ => system.terminate()
-      }
     }
   }
 
@@ -127,11 +114,7 @@ class Uploader(system: ActorSystem) {
 
   def stop(): Future[Terminated] = {
     logger.info("About to shutdown Uploader...")
-    val fut = serverBinding.map(serverBinding => serverBinding.terminate(hardDeadline = 2.seconds))
-    logger.info("Waiting for connections to terminate...")
-    val onceAllConnectionsTerminated = Await.result(fut, 3.seconds)
-    logger.info("Connections terminated")
-    onceAllConnectionsTerminated.flatMap(_ => system.terminate())
+    CoordinatedShutdown(system).run(CoordinatedShutdown.UnknownReason).flatMap(_ => system.whenTerminated)
   }
 
 }

@@ -14,8 +14,8 @@ import org.slf4j.{Logger, LoggerFactory}
 import spray.json.DefaultJsonProtocol
 
 import java.nio.file.Paths
+import scala.concurrent.Future
 import scala.concurrent.duration.*
-import scala.concurrent.{Await, Future}
 import scala.sys.process.{Process, stringSeqToProcess}
 import scala.util.{Failure, Success}
 
@@ -41,16 +41,6 @@ object SampleRoutes extends DefaultJsonProtocol with SprayJsonSupport {
     }
 
     browserClient()
-
-    sys.addShutdownHook {
-      println("About to shutdown...")
-      val fut = bindingFuture.map(serverBinding => serverBinding.terminate(hardDeadline = 3.seconds))
-      println("Waiting for connections to terminate...")
-      val onceAllConnectionsTerminated = Await.result(fut, 10.seconds)
-      println("Connections terminated")
-      onceAllConnectionsTerminated.flatMap { _ => system.terminate()
-      }
-    }
   }
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
   implicit lazy val system: ActorSystem = ActorSystem()
@@ -226,6 +216,7 @@ object SampleRoutes extends DefaultJsonProtocol with SprayJsonSupport {
   }
 
   lazy val bindingFuture = Http().newServerAt("127.0.0.1", 6002).bind(routes)
+    .map(_.addToCoordinatedShutdown(hardTerminationDeadline = 3.seconds))
 
   def browserClient() = {
     val os = System.getProperty("os.name").toLowerCase
