@@ -1,5 +1,6 @@
 package rag.core
 
+import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import dev.langchain4j.data.document.Document
 import dev.langchain4j.data.document.splitter.DocumentSplitters
 import dev.langchain4j.memory.ChatMemory
@@ -21,8 +22,8 @@ import org.apache.pekko.stream.scaladsl.{Sink, Source}
 import org.slf4j.{Logger, LoggerFactory}
 
 import java.nio.file.{Files, Path, Paths}
-import java.util.concurrent.ConcurrentHashMap
 import scala.compiletime.uninitialized
+import scala.concurrent.duration.*
 import scala.concurrent.{ExecutionContextExecutor, Future}
 import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Success, Try, Using}
@@ -148,8 +149,9 @@ class RagEngine(
   @volatile private var documentsTotal: Int = 0
   @volatile private var assistant: ChatAssistant = uninitialized
   @volatile private var loggingAggregator: LoggingContentAggregator = uninitialized
-  // TODO: unbounded; evict idle sessions (e.g. Caffeine expireAfterAccess)
-  private val sessionMemories = new ConcurrentHashMap[Object, ChatMemory]()
+  private val sessionMemories: Cache[Object, ChatMemory] = Scaffeine()
+    .expireAfterAccess(30.minutes)
+    .build[Object, ChatMemory]()
 
   private val supportedExtensions = Set(".pdf", ".docx", ".doc", ".txt")
 
@@ -370,7 +372,7 @@ class RagEngine(
 
   def clearChatMemory(sessionId: String): Unit = {
     logger.info(s"Clearing chat memory for session: $sessionId")
-    Option(sessionMemories.remove(sessionId)).foreach(_.clear())
+    sessionMemories.invalidate(sessionId)
     logger.info(s"Chat memory cleared for session: $sessionId")
   }
 
@@ -571,7 +573,7 @@ class RagEngine(
       .build()
 
     val memoryProvider: ChatMemoryProvider = (memoryId: Object) => {
-      sessionMemories.computeIfAbsent(memoryId, _ =>
+      sessionMemories.get(memoryId, _ =>
         new DedupingChatMemory(MessageWindowChatMemory.withMaxMessages(10))
       )
     }
