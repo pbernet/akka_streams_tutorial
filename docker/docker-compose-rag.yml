@@ -1,22 +1,20 @@
 services:
   # Docling document parsing service
-  # Note that this needs a lot of CPU/GPU power, config Docker accordingly
-  # Also: quay.io/docling-project/docling-serve-cpu
+  # Give Docker enough CPUs
   docling:
-    image: quay.io/docling-project/docling-serve
+    image: quay.io/docling-project/docling-serve-cpu
     container_name: docling-server
     ports:
       - "5001:5001"
     environment:
       # Maximize threads for single-document low-latency processing
-      # Set to Docker CPU count minus ~2 for OS/uvicorn overhead (10 CPUs → 8 threads)
       OMP_NUM_THREADS: 8
       MKL_NUM_THREADS: 8
 
       # 1 worker = all threads dedicated to single document for lowest latency
       DOCLING_SERVE_ENG_LOC_NUM_WORKERS: 1
       
-      DOCLING_SERVE_MAX_SYNC_WAIT: 900       # 15 minutes for sync (63MB PDFs can be slow)
+      DOCLING_SERVE_MAX_SYNC_WAIT: 120       # 2 minutes for sync (63MB PDFs can be slow)
       DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT: 3600  # 60 minutes max for very large PDFs
 
       # Set to 1 to avoid "Task Not Found" errors

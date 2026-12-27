@@ -113,11 +113,14 @@ object DoclingChunkingService {
     Try {
       import ai.docling.serve.api.chunk.request.HybridChunkDocumentRequest
       import ai.docling.serve.api.chunk.request.options.HybridChunkerOptions
-      import ai.docling.serve.api.convert.request.options.{ConvertDocumentOptions, PdfBackend}
+      import ai.docling.serve.api.convert.request.options.{ConvertDocumentOptions, ImageRefMode, PdfBackend, TableFormerMode}
 
       val convertOptions = ConvertDocumentOptions.builder()
         .doOcr(false)
         .pdfBackend(PdfBackend.DLPARSE_V4)
+        .tableMode(TableFormerMode.FAST)
+        .includeImages(false)
+        .imageExportMode(ImageRefMode.PLACEHOLDER)
         .build()
 
       val chunkingOptions = HybridChunkerOptions.builder()
