@@ -9,7 +9,6 @@ import scala.jdk.CollectionConverters.*
 /**
   * DON'T PANIC
   *
-  * Uses the real local embedding model, so the rankings are the ones the chat gets
   * Graham Chapman appears only in passing, in the article about Douglas Adams
   * Without the person filter, asking him the Ultimate Question retrieves Deep Thought and Marvin instead:
   * they are very good at life, the universe and everything, but they are not persons, so NER never tags them
@@ -32,7 +31,7 @@ class PersonFilteredContentRetrieverSpec extends AnyWordSpec with Matchers {
       |Asked why the answer is 42, Adams said: "The answer to this is very simple. It was a joke. It had to be a number, an ordinary, smallish number, and I chose that one. I sat at my desk, stared into the garden and thought '42 will do'.""""".stripMargin,
     List(douglasAdams, "John Cleese", grahamChapman))
 
-  // Fictional characters: the NER prompt excludes them, so they carry no persons
+  // Fictional characters: the NER prompt excludes them
   retriever.add(
     deepThought,
     "Deep Thought is a supercomputer built to calculate the Answer to the Ultimate Question of Life, the Universe, and Everything. After seven and a half million years of computation it announced the answer: 42. It then pointed out that nobody actually knew what the question was.",
@@ -58,6 +57,12 @@ class PersonFilteredContentRetrieverSpec extends AnyWordSpec with Matchers {
       retrievedTitles("graham chapman, is life worth living for a depressed robot?") should (not be empty and contain only douglasAdams)
       // "Adams" alone is not the known person "Douglas Adams", so no filter applies and the brain the size of a planet wins
       retrievedTitles("Is Adams the robot with a brain the size of a planet?") should contain(marvin)
+    }
+
+    "tag each retrieved segment with the URL of its Wikipedia article" in {
+      val urls = retriever.retrieve(Query.from("Is life worth living for a depressed robot with a brain the size of a planet?")).asScala.toList
+        .map(_.textSegment().metadata().getString(retriever.urlMetadataKey))
+      urls should contain("https://en.wikipedia.org/wiki/Marvin_the_Paranoid_Android")
     }
   }
 }

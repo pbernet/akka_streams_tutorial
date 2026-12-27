@@ -13,7 +13,7 @@ import dev.langchain4j.rag.content.Content
 import dev.langchain4j.rag.content.retriever.{ContentRetriever, EmbeddingStoreContentRetriever}
 import dev.langchain4j.rag.query.Query
 import dev.langchain4j.rag.query.router.DefaultQueryRouter
-import dev.langchain4j.service.AiServices
+import dev.langchain4j.service.{AiServices, Result}
 import dev.langchain4j.store.embedding.filter.Filter
 import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore
@@ -84,7 +84,7 @@ import scala.util.{Failure, Success}
   * https://github.com/opensearch-project/opensearch-testcontainers
   */
 trait Assistant {
-  def answer(query: String): String
+  def answer(query: String): Result[String]
 }
 
 /**
@@ -100,6 +100,8 @@ class PersonFilteredContentRetriever extends ContentRetriever {
   private val embeddingModel = new BgeSmallEnV15QuantizedEmbeddingModel()
   // Segment metadata key holding the persons NER found in the segment's article, one per line
   private val personsMetadataKey = "persons"
+  // Segment metadata key holding the URL of the segment's Wikipedia article, shown as source of a chat answer
+  val urlMetadataKey = "url"
   // All persons in the embedding store, to detect which of them a chat question mentions
   private val knownPersons = ConcurrentHashMap.newKeySet[String]()
 
@@ -116,13 +118,14 @@ class PersonFilteredContentRetriever extends ContentRetriever {
     val persons = personsFound.distinct
     persons.foreach(knownPersons.add)
     val document = Document.from(content)
+    val url = s"https://en.wikipedia.org/wiki/${URLEncoder.encode(title.replace(' ', '_'), "UTF-8")}"
     val splitter = DocumentSplitters.recursive(300, 0)
     val segments = splitter
       .split(document)
       .stream()
       .map { segment =>
-        // Tag every segment with the persons of the whole article, so a filter by person finds all its segments
         val metadata = segment.metadata()
+        metadata.put(urlMetadataKey, url)
         if (persons.nonEmpty) metadata.put(personsMetadataKey, persons.mkString("\n"))
         TextSegment.from(s"Title: $title\n\n${segment.text()}", metadata)
       }
@@ -804,7 +807,7 @@ object WikipediaEditsAnalyser {
       }
     }
 
-    private final case class QueryResponse(answer: String)
+    private final case class QueryResponse(answer: String, sources: List[String])
 
     private final case class PersonSearchRequest(query: String)
 
@@ -870,8 +873,11 @@ object WikipediaEditsAnalyser {
                 entity(as[String]) { jsonString =>
                   decode[QueryRequest](jsonString) match {
                     case Right(queryRequest) =>
-                      val answer = assistant.answer(queryRequest.queryWithPerson)
-                      val response = QueryResponse(answer)
+                      val result = assistant.answer(queryRequest.queryWithPerson)
+                      val sources = result.sources().asScala.toList
+                        .map(_.textSegment().metadata().getString(contentRetriever.urlMetadataKey))
+                        .distinct
+                      val response = QueryResponse(result.content(), sources)
                       complete(HttpEntity(ContentTypes.`application/json`, response.asJson.noSpaces))
                     case Left(error) =>
                       complete(HttpResponse(400, entity = s"Invalid JSON: $error"))

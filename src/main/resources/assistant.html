@@ -283,6 +283,16 @@
             color: var(--down);
         }
 
+        .sources {
+            margin-top: 0.25rem;
+            font-size: 0.85em;
+            color: var(--muted);
+        }
+
+        .sources a {
+            color: var(--fg);
+        }
+
         label {
             font-weight: bold;
             min-width: 6.5rem;
@@ -780,6 +790,24 @@
         return messageElement;
     }
 
+    function addSources(messageElement, sources) {
+        if (sources.length === 0) return;
+        const sourcesElement = document.createElement('div');
+        sourcesElement.className = 'sources';
+        sourcesElement.append('Sources: ');
+        sources.forEach((url, index) => {
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = decodeURIComponent(url.split('/wiki/')[1]).replace(/_/g, ' ');
+            if (index > 0) sourcesElement.append(', ');
+            sourcesElement.append(link);
+        });
+        messageElement.append(sourcesElement);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
     function clearChat() {
         messagesDiv.replaceChildren();
         clearChatBtn.disabled = true;
@@ -797,7 +825,8 @@
         try {
             const data = await fetchJson('/assistant/query', {query, selectedPerson});
             thinking.remove();
-            addMessage(`Assistant: ${data.answer}`, 'assistant-message');
+            const answer = addMessage(`Assistant: ${data.answer}`, 'assistant-message');
+            addSources(answer, data.sources);
         } catch (error) {
             console.error('Error sending query:', error);
             thinking.remove();
