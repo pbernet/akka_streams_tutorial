@@ -14,7 +14,7 @@ and [Pekko HTTP](https://pekko.apache.org/docs/pekko-http/current/) tutorials, b
 > Akka has changed the licensing model and then for
 > the [2.7.x release back to Apache 2.0](https://github.com/akka/akka-core/releases/tag/v2.7.0).
 >
-> [Apache Pekko](https://github.com/apache/incubator-pekko) is the open
+> [Apache Pekko](https://github.com/apache/pekko) is the open
 > source alternative. A BIG Thank you to the committed Pekko committers.
 >
 > The branch <a href="https://github.com/pbernet/akka_streams_tutorial/tree/migrate_pekko">migrate_pekko</a>
@@ -45,15 +45,13 @@ exactly this feeling by offering a collection of runnable examples in Scala and 
 1. Clone the repository: `git clone https://github.com/pbernet/akka_streams_tutorial.git`
 2. Navigate to the project directory: `cd akka_streams_tutorial`
 3. Compile the project: `sbt compile`
-4. Run the tests: `sbt test`
 
 ### Running Examples
 
 Each example class contains instructions on how to run it from the IDE. Most examples are throttled and provide a
-verbose log,
-by searching the log you see what is happening. Some examples deliberately throw `RuntimeException` e.g. to show
-recovery
-behaviour.
+verbose log, by searching the log you see what is happening. Some examples deliberately throw `RuntimeException` e.g. to
+show
+recovery behaviour.
 
 ## Examples Overview
 
@@ -79,9 +77,9 @@ Using [testcontainers](https://www.testcontainers.org) allows running realistic 
 click:
 
 * [OIDCKeycloak](src/main/scala/akkahttp/oidc/OIDCKeycloak.scala)
-* [ClickhousedbIT](src/test/scala/alpakka/clickhousedb/ClickhousedbIT.java)
-* [InfluxdbIT](src/test/scala/alpakka/influxdb/InfluxdbIT.java)
-* [SlickIT](src/test/scala/alpakka/slick/SlickIT.java)
+* [ClickhousedbIT](src/test/java/alpakka/clickhousedb/ClickhousedbIT.java)
+* [InfluxdbIT](src/test/java/alpakka/influxdb/InfluxdbIT.java)
+* [SlickIT](src/test/java/alpakka/slick/SlickIT.java)
 
 Examples of integrating AWS services with Pekko Connectors:
 
@@ -155,19 +153,20 @@ Islands in the Stream: Integrating Akka Streams and Akka Actors
 
  The clients communicate via websockets with the `WindTurbineServer`. After a restart of `SimulateWindTurbines` the clients are able to resume. 
  Shutting down the `WindTurbineServer` results in reporting to the clients that the server is not reachable.
- After restarting `WindTurbineServer` the clients are able to resume. Since there is no persistence, the processing just continuous.
+ After restarting `WindTurbineServer` the clients are able to resume. Since there is no persistence, the processing just
+ continues.
 
 
 ## Apache Kafka WordCount ##
 The ubiquitous word count with an additional message count. A message is a sequence of words.
 Start the classes in the order below and watch the console output.
 
-| Class                                                                        | Description                                                                                                                                                                                                                                                                               |
-|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [KafkaServerEmbedded](src/main/scala/alpakka/env/KafkaServerEmbedded.scala)  | Uses [Embedded Kafka](https://github.com/embeddedkafka/embedded-kafka) (= an in-memory Kafka instance). No persistence on restart                                                                                                                                                         | 
-| [WordCountProducer](src/main/scala/alpakka/kafka/WordCountProducer.scala)    | [pekko-streams-kafka](https://pekko.apache.org/docs/pekko-connectors-kafka/current/ "Doc") client which feeds random words to topic `wordcount-input`                                                                                                                                     |
-| [WordCountKStreams.java](src/main/java/alpakka/kafka/WordCountKStreams.java) | [Kafka Streams DSL](https://kafka.apache.org/documentation/streams "Doc") client to count words and messages and feed the results to `wordcount-output` and `messagecount-output` topics. Contains additional interactive queries which should yield the same results `WordCountConsumer` |
-| [WordCountConsumer](src/main/scala/alpakka/kafka/WordCountConsumer.scala)    | [pekko-streams-kafka](https://pekko.apache.org/docs/pekko-connectors-kafka/current/ "Doc") client which consumes aggregated results from topic `wordcount-output` and `messagecount-output`                                                                                               |
+| Class                                                                        | Description                                                                                                                                                                                                                                                                                  |
+|------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [KafkaServerEmbedded](src/main/scala/alpakka/env/KafkaServerEmbedded.scala)  | Uses [Embedded Kafka](https://github.com/embeddedkafka/embedded-kafka) (= an in-memory Kafka instance). No persistence on restart                                                                                                                                                            | 
+| [WordCountProducer](src/main/scala/alpakka/kafka/WordCountProducer.scala)    | [pekko-streams-kafka](https://pekko.apache.org/docs/pekko-connectors-kafka/current/ "Doc") client which feeds random words to topic `wordcount-input`                                                                                                                                        |
+| [WordCountKStreams.java](src/main/java/alpakka/kafka/WordCountKStreams.java) | [Kafka Streams DSL](https://kafka.apache.org/documentation/streams "Doc") client to count words and messages and feed the results to `wordcount-output` and `messagecount-output` topics. Contains additional interactive queries which should yield the same results as `WordCountConsumer` |
+| [WordCountConsumer](src/main/scala/alpakka/kafka/WordCountConsumer.scala)    | [pekko-streams-kafka](https://pekko.apache.org/docs/pekko-connectors-kafka/current/ "Doc") client which consumes aggregated results from topic `wordcount-output` and `messagecount-output`                                                                                                  |
 
 ## HL7 V2 over TCP via Kafka to Websockets ##
 
@@ -175,7 +174,11 @@ The PoC in package [alpakka.tcp_to_websockets](src/main/scala/alpakka/tcp_to_web
 relaying [HL7 V2](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=185 "Doc") text messages in some
 kind of "Trophy" across these stages:
 
-[Hl7TcpClient](src/main/scala/alpakka/tcp_to_websockets/hl7mllp/Hl7TcpClient.scala) &rarr; [Hl7Tcp2Kafka](src/main/scala/alpakka/tcp_to_websockets/hl7mllp/Hl7Tcp2Kafka.scala) &rarr; [KafkaServer](src/main/scala/alpakka/env/KafkaServerTestcontainers.scala) &rarr; [Kafka2Websocket](src/main/scala/alpakka/tcp_to_websockets/websockets/Kafka2Websocket.scala) &rarr; [WebsocketServer](src/main/scala/alpakka/env/WebsocketServer.scala)
+[Hl7TcpClient](src/main/scala/alpakka/tcp_to_websockets/hl7mllp/Hl7TcpClient.scala)
+&rarr; [Hl7Tcp2Kafka](src/main/scala/alpakka/tcp_to_websockets/hl7mllp/Hl7Tcp2Kafka.scala)
+&rarr; [KafkaServer](src/main/scala/alpakka/env/KafkaServerEmbedded.scala)
+&rarr; [Kafka2Websocket](src/main/scala/alpakka/tcp_to_websockets/websockets/Kafka2Websocket.scala)
+&rarr; [WebsocketServer](src/main/scala/alpakka/env/WebsocketServer.scala)
 
 The focus is on resilience (= try not to lose messages during the restart of the stages). However, currently messages may reach the `WebsocketServer` unordered (due to retry in  `Hl7TcpClient`) and in-flight messages may get lost (upon re-start of `WebsocketServer`).
 
@@ -217,13 +220,12 @@ flowchart LR
 system ([RagEngine](src/main/scala/rag/core/RagEngine.scala)) that indexes local
 PDF documents into a PostgreSQL/pgvector store and serves two endpoints:
 
-* **Web Chat UI** at `http://localhost:8090/rag` - interactive Q&A with source attribution and
+* **[Web Chat UI](http://localhost:8090/rag)** - interactive Q&A with source attribution and
   optional [Cohere reranking](https://docs.cohere.com/docs/rerank-2)
-* **MCP Server** at `http://localhost:8091/mcp` - RAG chat
-  as [Model Context Protocol](https://modelcontextprotocol.io) tools to use with Claude, Amp, etc.
+* **[MCP Server](http://localhost:8091/mcp)** - RAG chat as [Model Context Protocol](https://modelcontextprotocol.io)
+  tools to use with Claude, Amp, etc.
 
 Ingestion pipeline:
-
 ```mermaid
 flowchart LR
   PDF["Local PDF files<br/>DOCUMENTS_PATH"] --> S["Pekko Source<br/>one file at a time"]
@@ -236,11 +238,10 @@ flowchart LR
 ```
 
 Retrieval pipeline:
-
 ```mermaid
 flowchart LR
-  UI["Web Chat UI<br/>http://localhost:8090/rag"] --> Q["Query embedding<br/>BGE-small-en-v1.5"]
-  MCP["MCP Server<br/>http://localhost:8091/mcp"] --> Q
+  UI["Web Chat UI"] --> Q["Query embedding<br/>BGE-small-en-v1.5"]
+  MCP["MCP Server"] --> Q
   Q --> PG[("pgvector similarity search<br/>top 10, min score 0.6")]
   PG --> R{"Cohere reranking<br/>enabled?"}
   R -- yes --> C["Cohere rerank<br/>rerank-english-v3.0"]
@@ -251,14 +252,16 @@ flowchart LR
   click UI href "http://localhost:8090/rag" _blank
 ```
 
-Requires running local Docker instances PostgreSQL with pgvector and docling-serve (
-see [docker/docker-compose-rag.yml](docker/docker-compose-rag.yml)) as well as env vars `OPENAI_API_KEY`,
-`COHERE_API_KEY` (see [RagEngine](src/main/scala/rag/core/RagEngine.scala))
+Requires running local Docker instances PostgreSQL with pgvector and docling-serve
+(see [docker/docker-compose-rag.yml](docker/docker-compose-rag.yml)) as well as env vars `OPENAI_API_KEY`,
+`COHERE_API_KEY` (see [RagEngine](src/main/scala/rag/core/RagEngine.scala)).
 
-The default local PDF files are 3 downloaded publications form https://cartographicperspectives.org. Suitable prompts:
+The default local PDF files are 3 downloaded publications from https://cartographicperspectives.org. Suitable prompts:
 
 * What is the definition of a map?
 * Is there an article about 9/11?
+* What is kashida justification on maps?
+* Who was Hal Shelton?
 
 ## Movie subtitle translation via LLMs ##
 
@@ -272,4 +275,4 @@ Pekko streams helps with:
   call
 * Throttling to not exceed
   the [OpenAI API rate limits](https://platform.openai.com/docs/guides/rate-limits?context=tier-free)
-* Continuous writing of translated blocks to the target file to avoid data loss on NW failure
+* Continuous writing of translated blocks to the target file to avoid data loss on network failure
