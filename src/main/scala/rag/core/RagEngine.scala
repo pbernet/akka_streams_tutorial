@@ -73,7 +73,7 @@ trait ChatAssistant {
   *
   * @param enabled   Whether Cohere reranking is enabled
   * @param minScore  Minimum relevance score (0-1) for reranked results
-  * @param modelName Cohere rerank model to use (default: rerank-english-v3.0)
+  * @param modelName Cohere rerank model to use
   */
 case class RerankerConfig(
                            enabled: Boolean = false,
@@ -148,21 +148,14 @@ class RagEngine(
   @volatile private var documentsTotal: Int = 0
   @volatile private var assistant: ChatAssistant = uninitialized
   @volatile private var loggingAggregator: LoggingContentAggregator = uninitialized
-  // TODO sessionMemories grows unboundedly, no explicit removal yet
-  // Replace with cache with TTL-based eviction (e.g. Caffeine cache with expireAfterAccess).
+  // TODO: unbounded; evict idle sessions (e.g. Caffeine expireAfterAccess)
   private val sessionMemories = new ConcurrentHashMap[Object, ChatMemory]()
 
   private val supportedExtensions = Set(".pdf", ".docx", ".doc", ".txt")
 
   /**
-    * Initialize the RAG Engine by loading all documents from the configured directory
-    * and setting up the LLM assistant with retrieval augmentation.
-    * Must be called before any queries can be processed.
-    *
-    * Connects to PostgreSQL, loads and chunks document files, generates embeddings,
-    * and initializes the OpenAI chat model with RAG context.
-    *
-    * @throws IllegalStateException if OPENAI_API_KEY was not provided at construction
+    * Builds the chat assistant and starts indexing DOCUMENTS_PATH in the background.
+    * Returns immediately; queries see only documents indexed so far.
     */
   def initialize(): Unit = {
     implicit val ec: ExecutionContextExecutor = system.dispatcher
@@ -190,24 +183,19 @@ class RagEngine(
     }
   }
 
-  /**
-    * Query the RAG system and get the answer with source attribution.
-    *
-    * Executes the full retrieval augmentation pipeline: embedding query, vector search,
-    * optional reranking, and LLM inference. Returns both the generated answer and the
-    * source chunks used for context.
-    *
-    * Source attribution is always captured from the [[LoggingContentAggregator]],
-    * which wraps either a [[ReRankingContentAggregator]] (when reranking is enabled)
-    * or a [[DefaultContentAggregator]] (passthrough). Each source chunk is marked
-    * with reranked=true if it survived Cohere reranking.
-    *
-    * @param query The question to ask
-    * @return RichChatResponse containing answer and source chunks with metadata
-    * @throws IllegalStateException if initialize() has not been called
-    */
   private val aggregatorLock = new java.util.concurrent.locks.ReentrantLock()
 
+  /**
+    * Answer a question with the OpenAI model, grounded in retrieved chunks and the session's chat history.
+    *
+    * Retrieves up to 10 chunks with vector similarity >= 0.6, reranks them with Cohere when enabled,
+    * and sends the survivors to the LLM.
+    *
+    * @param query     The question to ask
+    * @param sessionId Chat memory key; up to 10 recent messages of this session are sent along
+    * @return RichChatResponse with the answer and all chunks retrieved before reranking in sources
+    * @throws IllegalStateException if initialize() has not been called
+    */
   def chatWithMetadata(query: String, sessionId: String): RichChatResponse = {
     if (assistant == null) {
       throw new IllegalStateException("RagEngine not initialized. Call initialize() first.")
@@ -245,15 +233,14 @@ class RagEngine(
   }
 
   /**
-    * Prepare a query for external LLM processing without calling the LLM.
+    * Build a RAG prompt for the caller's own LLM, without calling OpenAI.
     *
-    * Executes the retrieval pipeline (embedding query, vector search) and assembles
-    * a complete prompt with system message, retrieved context, and user query.
-    * The MCP client can then send this prepared query to their own LLM.
+    * Retrieves the 10 most similar chunks by vector search alone: unlike chatWithMetadata,
+    * it applies no minScore filter and no Cohere reranking, and uses no chat memory.
     *
     * @param query The question to prepare
-    * @return RichChatResponse with preparedQuery containing the assembled prompt,
-    *         sources with full chunk details, but empty answer field
+    * @return RichChatResponse with the prompt in preparedQuery, the chunks in sources
+    *         (score = vector similarity, reranked = false), and an empty answer
     * @throws IllegalStateException if initialize() has not been called
     */
   def prepareQuery(query: String): RichChatResponse = {
@@ -353,28 +340,10 @@ class RagEngine(
     )
   }
 
-  /**
-    * Get the list of indexed documents as structured data.
-    *
-    * @return List of DocumentInfo containing name and chunk count per document
-    */
   def getIndexedDocuments: List[DocumentInfo] = indexedDocuments
 
-  /**
-    * Get current reranker configuration.
-    *
-    * @return RerankerConfig with enabled state and minScore threshold
-    */
   def getRerankerConfig: RerankerConfig = rerankerConfig
 
-  /**
-    * Set the minimum relevance score threshold for Cohere reranking.
-    *
-    * Takes effect immediately by recreating the assistant.
-    *
-    * @param newMinScore Threshold value between 0.0 (include all) and 1.0 (only exact matches)
-    * @throws IllegalArgumentException if value is outside valid range [0.0, 1.0]
-    */
   def setMinScore(newMinScore: Double): Unit = {
     if (newMinScore < 0.0 || newMinScore > 1.0) {
       throw new IllegalArgumentException(s"minScore must be between 0.0 and 1.0, got: $newMinScore")
@@ -399,18 +368,11 @@ class RagEngine(
     assistant = createAssistant()
   }
 
-  /**
-    * Clear chat memory by recreating the assistant with fresh conversation state.
-    *
-    * Takes effect immediately on the next query. Useful for starting new conversations
-    * without reloading documents or reconnecting to the database.
-    */
   def clearChatMemory(sessionId: String): Unit = {
     logger.info(s"Clearing chat memory for session: $sessionId")
     Option(sessionMemories.remove(sessionId)).foreach(_.clear())
     logger.info(s"Chat memory cleared for session: $sessionId")
   }
-
 
   private def processDocument(path: Path): DocumentIngestionResult = {
     val fileName = path.getFileName.toString

@@ -18,7 +18,8 @@ and [Pekko HTTP](https://pekko.apache.org/docs/pekko-http/current/) tutorials, b
 > source alternative. A BIG Thank you to the committed Pekko committers.
 >
 > The branch <a href="https://github.com/pbernet/akka_streams_tutorial/tree/migrate_pekko">migrate_pekko</a>
-> contains the migration. The other maintained branch is `migrate_pekko_grpc`.
+> contains the migration. The other maintained branch
+> is <a href="https://github.com/pbernet/akka_streams_tutorial/tree/migrate_pekko_grpc">migrate_pekko_grpc</a>.
 > The examples run on Scala 3 and Pekko 2.x.
 
 ## Project Description
@@ -62,8 +63,8 @@ Featured examples with complex workflows:
 * [Apache Kafka WordCount](#apache-kafka-wordcount)
 * [HL7 V2 over TCP via Kafka to Websockets](#hl7-v2-over-tcp-via-kafka-to-websockets)
 * [Analyse Wikipedia edits live stream](#analyse-wikipedia-edits-live-stream)
-* [Movie subtitle translation via LLMs](#movie-subtitle-translation-via-llms)
 * [Local RAG chat with PDF docs](#local-rag-chat-with-pdf-docs)
+* [Movie subtitle translation via LLMs](#movie-subtitle-translation-via-llms)
 
 Many examples deal with shared state management. While most Pekko
 Streams [operators](https://pekko.apache.org/docs/pekko/current/stream/operators/index.html) are
@@ -190,8 +191,7 @@ test [AlpakkaTrophySpec](src/test/scala/alpakka/tcp_to_websockets/AlpakkaTrophyS
 See which persons appear in English Wikipedia articles while they are being edited, and chat about them.
 [WikipediaEditsAnalyser](src/main/scala/alpakka/sse_to_elasticsearch/WikipediaEditsAnalyser.scala) consumes the
 [Wikipedia edits SSE stream](https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams), finds persons with two
-NER
-engines and makes the results searchable and chattable.
+NER engines and makes the results searchable and chattable.
 
 ```mermaid
 flowchart LR
@@ -211,17 +211,6 @@ flowchart LR
 2. Set the environment variable `OPENAI_API_KEY`
 3. Run `WikipediaEditsAnalyser` and wait 20s until the [Web GUI](http://localhost:8080/assistant) opens
 
-## Movie subtitle translation via LLMs ##
-
-[SubtitleTranslator](src/main/scala/tools/SubtitleTranslator.scala) translates all blocks of an English
-source `.srt` file to a target language using LLMs via [LangChain4j](https://docs.langchain4j.dev)
-
-Pekko streams helps with:
-* Workflow modelling
-* Scene splitting to `session windows`. All blocks of a scene are grouped in one session and then translated in one API call
-* Throttling to not exceed the [OpenAI API rate limits](https://platform.openai.com/docs/guides/rate-limits?context=tier-free)
-* Continuous writing of translated blocks to the target file to avoid data loss on NW failure
-
 ## Local RAG chat with PDF docs ##
 
 [LocalRagApplication](src/main/scala/rag/app/LocalRagApplication.scala) launches a RAG
@@ -233,9 +222,34 @@ PDF documents into a PostgreSQL/pgvector store and serves two endpoints:
 * **MCP Server** at `http://localhost:8091/mcp` - RAG chat
   as [Model Context Protocol](https://modelcontextprotocol.io) tools to use with Claude, Amp, etc.
 
-Ingestion pipeline: Local PDF files → Docling HybridChunker → BGE-small-en embedding → pgvector
+Ingestion pipeline:
 
-Retrieval pipeline: Request → pgvector similarity search → optional Cohere reranking → LLM answer generation
+```mermaid
+flowchart LR
+  PDF["Local PDF files<br/>DOCUMENTS_PATH"] --> S["Pekko Source<br/>one file at a time"]
+  S --> D{"docling-serve<br/>available?"}
+  D -- yes --> H["Docling HybridChunker<br/>max 300 tokens"]
+  D -- " no / failed " --> T["Tika parser<br/>recursive splitter 300/50"]
+  H --> E["Embedding<br/>BGE-small-en-v1.5, 384-dim"]
+  T --> E
+  E --> PG[("PostgreSQL pgvector<br/>chunks + metadata")]
+```
+
+Retrieval pipeline:
+
+```mermaid
+flowchart LR
+  UI["Web Chat UI<br/>http://localhost:8090/rag"] --> Q["Query embedding<br/>BGE-small-en-v1.5"]
+  MCP["MCP Server<br/>http://localhost:8091/mcp"] --> Q
+  Q --> PG[("pgvector similarity search<br/>top 10, min score 0.6")]
+  PG --> R{"Cohere reranking<br/>enabled?"}
+  R -- yes --> C["Cohere rerank<br/>rerank-english-v3.0"]
+  R -- no --> LLM["LLM answer<br/>OpenAI gpt-4o-mini<br/>+ session chat memory"]
+  C --> LLM
+  LLM --> A["Answer<br/>with source attribution"]
+  PG -. " MCP prepare_query:<br/>prompt for the client's own LLM " .-> P["Prepared prompt<br/>context + sources"]
+  click UI href "http://localhost:8090/rag" _blank
+```
 
 Requires running local Docker instances PostgreSQL with pgvector and docling-serve (
 see [docker/docker-compose-rag.yml](docker/docker-compose-rag.yml)) as well as env vars `OPENAI_API_KEY`,
@@ -245,3 +259,17 @@ The default local PDF files are 3 downloaded publications form https://cartograp
 
 * What is the definition of a map?
 * Is there an article about 9/11?
+
+## Movie subtitle translation via LLMs ##
+
+[SubtitleTranslator](src/main/scala/tools/SubtitleTranslator.scala) translates all blocks of an English
+source `.srt` file to a target language using LLMs via [LangChain4j](https://docs.langchain4j.dev)
+
+Pekko streams helps with:
+
+* Workflow modelling
+* Scene splitting to `session windows`. All blocks of a scene are grouped in one session and then translated in one API
+  call
+* Throttling to not exceed
+  the [OpenAI API rate limits](https://platform.openai.com/docs/guides/rate-limits?context=tier-free)
+* Continuous writing of translated blocks to the target file to avoid data loss on NW failure
