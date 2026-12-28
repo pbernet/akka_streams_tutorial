@@ -8,13 +8,14 @@ package rag.core
   * @param pageCount    Total number of pages in the source document
   * @param chunkIndex   Index of this chunk within the document (0-based)
   * @param chunkText    The actual text content of the chunk
-  * @param score        Relevance score from embedding search (0.0 to 1.0)
+  * @param score        Hybrid search score (rank-based RRF, at most about 0.033)
   * @param title        Document title if available
   * @param author       Document author if available
   * @param creationDate Document creation date if available
   * @param subject      Document subject if available
   * @param pageNumbers  Page numbers this chunk spans (from Docling chunking); Nil for Tika-parsed documents
   * @param reranked     Whether this chunk survived Cohere reranking
+  * @param rerankedScore Cohere relevance score (0-1) for chunks that survived reranking
   */
 case class SourceChunk(
                         fileName: String,
@@ -27,7 +28,8 @@ case class SourceChunk(
                         creationDate: Option[String] = None,
                         subject: Option[String] = None,
                         pageNumbers: List[Int] = Nil,
-                        reranked: Boolean = false
+                        reranked: Boolean = false,
+                        rerankedScore: Option[Double] = None
                       )
 
 /**
@@ -65,10 +67,11 @@ case class RichChatResponse(
   *
   * @param fileName    Name of the source PDF
   * @param author      Document author if available
-  * @param score       Relevance score (0-1)
+  * @param score       Hybrid search score (rank-based RRF, at most about 0.033)
   * @param preview     First N characters of the chunk for preview
   * @param pageNumbers Page numbers this chunk spans (from Docling chunking); Nil for Tika-parsed documents
   * @param reranked    Whether this chunk survived Cohere reranking
+  * @param rerankedScore Cohere relevance score (0-1) for chunks that survived reranking
   */
 case class SourceSummary(
                           fileName: String,
@@ -76,5 +79,6 @@ case class SourceSummary(
                           score: Double,
                           preview: String,
                           pageNumbers: List[Int] = Nil,
-                          reranked: Boolean = false
+                          reranked: Boolean = false,
+                          rerankedScore: Option[Double] = None
                         )

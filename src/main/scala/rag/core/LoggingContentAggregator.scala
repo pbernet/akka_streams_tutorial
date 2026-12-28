@@ -1,7 +1,7 @@
 package rag.core
 
-import dev.langchain4j.rag.content.Content
 import dev.langchain4j.rag.content.aggregator.ContentAggregator
+import dev.langchain4j.rag.content.{Content, ContentMetadata}
 import dev.langchain4j.rag.query.Query
 import org.slf4j.LoggerFactory
 
@@ -69,7 +69,9 @@ class LoggingContentAggregator(delegate: ContentAggregator, reranking: Boolean) 
     */
   def getSourceChunks: List[SourceChunk] = {
     val inputs = lastInputContents.get()
-    val outputTexts = lastOutputContents.get().map(_.textSegment().text()).toSet
+    val rerankedScores = lastOutputContents.get().map { content =>
+      content.textSegment().text() -> Option(content.metadata().get(ContentMetadata.RERANKED_SCORE)).map(_.asInstanceOf[Number].doubleValue())
+    }.toMap
 
     inputs.zipWithIndex.map { case (content, idx) =>
       val segment = content.textSegment()
@@ -92,13 +94,14 @@ class LoggingContentAggregator(delegate: ContentAggregator, reranking: Boolean) 
         pageCount = pageCount,
         chunkIndex = idx,
         chunkText = text,
-        score = Try(Option(metadata.getString("score")).getOrElse("0.0").toDouble).getOrElse(0.0),
+        score = Option(content.metadata().get(ContentMetadata.SCORE)).map(_.asInstanceOf[Number].doubleValue()).getOrElse(0.0),
         title = title,
         author = author,
         creationDate = creationDate,
         subject = subject,
         pageNumbers = pageNumbers,
-        reranked = reranking && outputTexts.contains(text)
+        reranked = reranking && rerankedScores.contains(text),
+        rerankedScore = if (reranking) rerankedScores.get(text).flatten else None
       )
     }
   }

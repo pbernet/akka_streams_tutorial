@@ -87,7 +87,8 @@ object LocalRagChat {
                             score = src.score,
                             preview = src.chunkText.take(500).trim + (if (src.chunkText.length > 500) "..." else ""),
                             pageNumbers = src.pageNumbers,
-                            reranked = src.reranked
+                            reranked = src.reranked,
+                            rerankedScore = src.rerankedScore
                           )
                         }
 

@@ -10,11 +10,14 @@ import dev.langchain4j.model.embedding.onnx.bgesmallenv15q.BgeSmallEnV15Quantize
 import dev.langchain4j.model.openai.OpenAiChatModel
 import dev.langchain4j.model.openai.OpenAiChatModelName.GPT_4_O_MINI
 import dev.langchain4j.rag.DefaultRetrievalAugmentor
+import dev.langchain4j.rag.content.ContentMetadata
 import dev.langchain4j.rag.content.aggregator.{DefaultContentAggregator, ReRankingContentAggregator}
+import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever
+import dev.langchain4j.rag.query.Query
 import dev.langchain4j.rag.query.router.DefaultQueryRouter
 import dev.langchain4j.service.{AiServices, MemoryId, UserMessage}
-import dev.langchain4j.store.embedding.EmbeddingSearchRequest
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore
+import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore.SearchMode
 import io.circe.Encoder
 import io.circe.generic.semiauto.deriveEncoder
 import org.apache.pekko.actor.ActorSystem
@@ -93,7 +96,7 @@ case class RerankerConfig(
   *
   * Retrieval Pipeline:
   * 1. Query embedding generated using BGE-small-en-v1.5 (384-dim)
-  * 2. Vector similarity search in pgvector
+  * 2. Hybrid search in pgvector: vector similarity and Postgres full-text search, fused by rank (RRF)
   * 3. Optional Cohere reranking: re-scores results by semantic relevance
   * 4. Top-ranked chunks passed to LLM with system prompt for RAG-grounded responses
   * 5. Source attribution captured from pre-reranked retrieval results
@@ -132,16 +135,18 @@ class RagEngine(
     .dimension(384)
     .createTable(true)
     .dropTableFirst(dropTableFirst)
+    .searchMode(SearchMode.HYBRID)
+    .textSearchConfig("english")
     .build()
 
   private val embeddingModel = new BgeSmallEnV15QuantizedEmbeddingModel()
 
-  private val contentRetriever = new ScoringContentRetriever(
-    embeddingStore = embeddingStore,
-    embeddingModel = embeddingModel,
-    maxResults = 10,
-    minScore = 0.6
-  )
+  private val contentRetriever = EmbeddingStoreContentRetriever.builder()
+    .embeddingStore(embeddingStore)
+    .embeddingModel(embeddingModel)
+    .maxResults(10)
+    .minScore(0.0)
+    .build()
 
   @volatile private var indexedDocuments: List[DocumentInfo] = List.empty
   @volatile private var ingesting: Boolean = false
@@ -190,7 +195,7 @@ class RagEngine(
   /**
     * Answer a question with the OpenAI model, grounded in retrieved chunks and the session's chat history.
     *
-    * Retrieves up to 10 chunks with vector similarity >= 0.6, reranks them with Cohere when enabled,
+    * Retrieves the top 10 chunks by hybrid search, reranks them with Cohere when enabled,
     * and sends the survivors to the LLM.
     *
     * @param query     The question to ask
@@ -237,12 +242,12 @@ class RagEngine(
   /**
     * Build a RAG prompt for the caller's own LLM, without calling OpenAI.
     *
-    * Retrieves the 10 most similar chunks by vector search alone: unlike chatWithMetadata,
-    * it applies no minScore filter and no Cohere reranking, and uses no chat memory.
+    * Retrieves the same top 10 chunks as chatWithMetadata, but applies no Cohere reranking
+    * and uses no chat memory.
     *
     * @param query The question to prepare
     * @return RichChatResponse with the prompt in preparedQuery, the chunks in sources
-    *         (score = vector similarity, reranked = false), and an empty answer
+    *         (score = hybrid RRF score, reranked = false), and an empty answer
     * @throws IllegalStateException if initialize() has not been called
     */
   def prepareQuery(query: String): RichChatResponse = {
@@ -253,17 +258,11 @@ class RagEngine(
     logger.info(s"Preparing query without LLM call: $query")
 
     try {
-      val queryEmbedding = embeddingModel.embed(query).content()
-      val searchRequest = EmbeddingSearchRequest.builder()
-        .queryEmbedding(queryEmbedding)
-        .maxResults(10)
-        .build()
+      val contents = contentRetriever.retrieve(Query.from(query)).asScala.toList
+      logger.info(s"Retrieved: ${contents.length} matching segments for prepareQuery")
 
-      val matches = embeddingStore.search(searchRequest).matches().asScala.toList
-      logger.info(s"Retrieved: ${matches.length} matching segments for prepareQuery")
-
-      val sourceChunks = matches.zipWithIndex.map { case (match_, idx) =>
-        val segment = match_.embedded()
+      val sourceChunks = contents.zipWithIndex.map { case (content, idx) =>
+        val segment = content.textSegment()
         val metadata = segment.metadata()
         val pageNumbers = Option(metadata.getString("pageNumbers"))
           .filter(_.nonEmpty)
@@ -275,7 +274,7 @@ class RagEngine(
           pageCount = Try(Option(metadata.getString("pageCount")).getOrElse("0").toInt).getOrElse(0),
           chunkIndex = idx,
           chunkText = segment.text(),
-          score = match_.score(),
+          score = Option(content.metadata().get(ContentMetadata.SCORE)).map(_.asInstanceOf[Number].doubleValue()).getOrElse(0.0),
           title = Option(metadata.getString("title")),
           author = Option(metadata.getString("author")),
           creationDate = Option(metadata.getString("creationDate")),
@@ -358,7 +357,7 @@ class RagEngine(
   /**
     * Enable or disable Cohere semantic reranking.
     *
-    * When disabled, results are ranked purely by vector similarity. When enabled,
+    * When disabled, results are ranked by hybrid search alone. When enabled,
     * Cohere model re-scores retrieved chunks for improved semantic relevance.
     * Takes effect immediately by recreating the assistant.
     *
