@@ -147,7 +147,7 @@ libraryDependencies ++= Seq(
   "org.apache.pekko" %% "pekko-testkit" % pekkoVersion % Test,
   "org.apache.pekko" %% "pekko-http-testkit" % pekkoHTTPVersion % Test,
   "org.assertj" % "assertj-core" % "3.25.3" % Test,
-  "com.microsoft.playwright" % "playwright" % "1.66.0" % Test,
+  "com.microsoft.playwright" % "playwright" % "1.66.1" % Test,
 
   "dev.langchain4j" % "langchain4j" % langchain4jVersion,
   "dev.langchain4j" % "langchain4j-open-ai" % langchain4jVersion,
