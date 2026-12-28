@@ -3,6 +3,7 @@ package rag.core
 import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import dev.langchain4j.data.document.Document
 import dev.langchain4j.data.document.splitter.DocumentSplitters
+import dev.langchain4j.invocation.InvocationParameters
 import dev.langchain4j.memory.ChatMemory
 import dev.langchain4j.memory.chat.{ChatMemoryProvider, MessageWindowChatMemory}
 import dev.langchain4j.model.cohere.CohereScoringModel
@@ -25,6 +26,7 @@ import org.apache.pekko.stream.scaladsl.{Sink, Source}
 import org.slf4j.{Logger, LoggerFactory}
 
 import java.nio.file.{Files, Path, Paths}
+import java.util.concurrent.locks.ReentrantLock
 import scala.compiletime.uninitialized
 import scala.concurrent.duration.*
 import scala.concurrent.{ExecutionContextExecutor, Future}
@@ -69,7 +71,7 @@ object RagStatus {
 }
 
 trait ChatAssistant {
-  def chat(@MemoryId sessionId: Object, @UserMessage(Array("{{query}}")) query: String): String
+  def chat(@MemoryId sessionId: Object, @UserMessage(Array("{{query}}")) query: String, params: InvocationParameters): String
 }
 
 /**
@@ -153,10 +155,12 @@ class RagEngine(
   @volatile private var documentsProcessed: Int = 0
   @volatile private var documentsTotal: Int = 0
   @volatile private var assistant: ChatAssistant = uninitialized
-  @volatile private var loggingAggregator: LoggingContentAggregator = uninitialized
   private val sessionMemories: Cache[Object, ChatMemory] = Scaffeine()
     .expireAfterAccess(30.minutes)
     .build[Object, ChatMemory]()
+  private val sessionLocks: Cache[String, ReentrantLock] = Scaffeine()
+    .expireAfterAccess(30.minutes)
+    .build[String, ReentrantLock]()
 
   private val supportedExtensions = Set(".pdf", ".docx", ".doc", ".txt")
 
@@ -190,8 +194,6 @@ class RagEngine(
     }
   }
 
-  private val aggregatorLock = new java.util.concurrent.locks.ReentrantLock()
-
   /**
     * Answer a question with the OpenAI model, grounded in retrieved chunks and the session's chat history.
     *
@@ -199,7 +201,8 @@ class RagEngine(
     * and sends the survivors to the LLM.
     *
     * @param query     The question to ask
-    * @param sessionId Chat memory key; up to 10 recent messages of this session are sent along
+    * @param sessionId Chat memory key; up to 10 recent messages of this session are sent along.
+    *                  Chats of different sessions run concurrently, chats of one session one at a time.
     * @return RichChatResponse with the answer and all chunks retrieved before reranking in sources
     * @throws IllegalStateException if initialize() has not been called
     */
@@ -210,14 +213,14 @@ class RagEngine(
 
     logger.info(s"Processing query with metadata capture: $query")
 
-    aggregatorLock.lock()
+    val sessionLock = sessionLocks.get(sessionId, _ => new ReentrantLock())
+    sessionLock.lock()
     try {
-      loggingAggregator.clearStats()
+      val params = new InvocationParameters()
+      val answer = assistant.chat(sessionId, query, params)
 
-      val answer = assistant.chat(sessionId, query)
-
-      val sourceChunks = loggingAggregator.getSourceChunks
-      val rerankingStats = loggingAggregator.getLastStats
+      val sourceChunks = LoggingContentAggregator.sourceChunks(params)
+      val rerankingStats = LoggingContentAggregator.rerankingStats(params)
       logger.info(s"Retrieved: ${sourceChunks.length} chunks from aggregator (${sourceChunks.count(_.reranked)} marked as reranked)")
 
       val response = RichChatResponse(
@@ -235,7 +238,7 @@ class RagEngine(
         logger.error(s"Error during chatWithMetadata: ${ex.getMessage}", ex)
         throw ex
     } finally {
-      aggregatorLock.unlock()
+      sessionLock.unlock()
     }
   }
 
@@ -533,9 +536,7 @@ class RagEngine(
       if (cohereApiKey.isEmpty) {
         logger.warn("COHERE_API_KEY not set but reranking is enabled. Reranking will be disabled.")
         rerankerConfig = rerankerConfig.copy(enabled = false)
-        val wrapper = LoggingContentAggregator(new DefaultContentAggregator())
-        loggingAggregator = wrapper
-        retrievalAugmentorBuilder.contentAggregator(wrapper)
+        retrievalAugmentorBuilder.contentAggregator(LoggingContentAggregator(new DefaultContentAggregator()))
       } else {
         logger.info(s"Enabling Cohere reranking with model: ${rerankerConfig.modelName}, minScore: ${rerankerConfig.minScore}")
 
@@ -551,14 +552,10 @@ class RagEngine(
           .minScore(rerankerConfig.minScore)
           .build()
 
-        val wrapper = LoggingContentAggregator(reRankingAggregator, reranking = true)
-        loggingAggregator = wrapper
-        retrievalAugmentorBuilder.contentAggregator(wrapper)
+        retrievalAugmentorBuilder.contentAggregator(LoggingContentAggregator(reRankingAggregator, reranking = true))
       }
     } else {
-      val wrapper = LoggingContentAggregator(new DefaultContentAggregator())
-      loggingAggregator = wrapper
-      retrievalAugmentorBuilder.contentAggregator(wrapper)
+      retrievalAugmentorBuilder.contentAggregator(LoggingContentAggregator(new DefaultContentAggregator()))
     }
 
     val retrievalAugmentor = retrievalAugmentorBuilder.build()
