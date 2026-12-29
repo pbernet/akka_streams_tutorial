@@ -20,7 +20,7 @@ val awsClientVersion = "2.47.4"
 val gatlingVersion = "3.17.0"
 val circeVersion = "0.14.17"
 
-val langchain4jVersion = "1.25.0"
+val langchain4jVersion = "1.25.1"
 val langchain4jEmbeddingsVersion = "1.25.0-beta35"
 val mcpSdkVersion = "2.0.0"
 val doclingJavaVersion = "0.5.1"
