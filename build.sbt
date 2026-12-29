@@ -9,7 +9,7 @@ val pekkoHTTPVersion = "2.0.1"
 val pekkoConnectorVersion = "2.0.0"
 val pekkoConnectorKafkaVersion = "2.0.0"
 
-val kafkaVersion = "4.4.0"
+val kafkaVersion = "4.4.0.1"
 val artemisVersion = "2.57.0"
 val testContainersVersion = "1.21.4"
 val keycloakVersion = "26.3.2"
